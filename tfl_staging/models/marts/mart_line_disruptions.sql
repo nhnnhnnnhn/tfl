@@ -1,0 +1,28 @@
+with line_status as (
+
+    select * from {{ ref('stg_tfl_line_status') }}
+
+),
+
+final as (
+
+    select
+        line_id,
+        line_name,
+        mode_name,
+        load_date,
+        status_severity,
+        status_severity_description,
+        reason,
+        ingestion_timestamp,
+
+        -- Convenience flag for Power BI filtering/conditional formatting
+        -- Good Service = severity 10; anything else is a disruption
+        case when status_severity < 10 then true else false end as is_disrupted
+
+    from line_status
+
+)
+
+select * from final
+order by load_date desc, line_id

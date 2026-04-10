@@ -1,0 +1,57 @@
+version: 2
+
+models:
+  - name: mart_line_disruptions
+    description: >
+      One row per (line × ingestion run).
+      Includes all status records — both normal service and disruptions.
+      Use is_disrupted flag to filter in Power BI.
+    columns:
+      - name: line_id
+        description: "TfL line identifier"
+        tests:
+          - not_null
+      - name: load_date
+        description: "Calendar date of the ingestion run"
+        tests:
+          - not_null
+      - name: status_severity
+        description: "Numeric severity code (10 = Good Service, lower = worse)"
+      - name: is_disrupted
+        description: "True when status_severity < 10"
+        tests:
+          - not_null
+      - name: ingestion_timestamp
+        description: "UTC timestamp of the API call"
+        tests:
+          - not_null
+
+  - name: mart_arrivals_by_station
+    description: >
+      Aggregated arrivals data per station per hour.
+      Grain: one row per (naptan_id, load_date, hour_of_day).
+    columns:
+      - name: naptan_id
+        description: "NaPTAN stop point ID"
+        tests:
+          - not_null
+      - name: load_date
+        description: "Calendar date of the ingestion run"
+        tests:
+          - not_null
+      - name: hour_of_day
+        description: "UTC hour (0–23) of the ingestion run — enables rush-hour vs off-peak analysis"
+        tests:
+          - not_null
+      - name: total_predictions
+        description: "Total arrival predictions recorded for this station in this hour"
+      - name: lines_count
+        description: "Number of distinct lines serving this station in this hour"
+      - name: lines_serving
+        description: "Comma-separated list of line names serving this station"
+      - name: avg_wait_mins
+        description: "Average time-to-station across all predictions, in minutes"
+      - name: min_wait_mins
+        description: "Shortest time-to-station recorded, in minutes"
+      - name: max_wait_mins
+        description: "Longest time-to-station recorded, in minutes"

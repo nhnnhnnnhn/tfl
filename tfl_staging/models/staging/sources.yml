@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    database: TFL_DB
+    schema: RAW
+    description: "Raw landing zone — rows inserted by the Python ingestion service."
+
+    tables:
+      - name: raw_tfl_line_status
+        description: >
+          One row per (line × status period) per ingestion run.
+          A line can have multiple concurrent disruptions.
+
+      - name: raw_tfl_arrivals
+        description: >
+          One row per vehicle arrival prediction per ingestion run.
+          Predictions are refreshed every ~30 s so consecutive runs produce
+          overlapping data — de-duplication happens in this staging layer.

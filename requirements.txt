@@ -1,0 +1,7 @@
+# Core HTTP + Snowflake
+httpx
+snowflake-connector-python
+python-dotenv
+
+# Utilities
+tenacity          # retry decorator with backoff

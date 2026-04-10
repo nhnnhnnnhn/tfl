@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__plugin_context7_context7__resolve-library-id",
+      "mcp__plugin_context7_context7__query-docs",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(d.get\\('metadata',{}\\).get\\('dbt_version','not found'\\)\\)\")",
+      "Bash(python3 -c \"import json; d=json.load\\(open\\('/d/CODE/tfl/tfl_staging/target/run_results.json'\\)\\); print\\(d.get\\('metadata',{}\\).get\\('dbt_version','not found'\\)\\)\")",
+      "Bash(python3 -c \"import json; d=json.load\\(open\\('d:/CODE/tfl/tfl_staging/target/run_results.json'\\)\\); print\\(d.get\\('metadata',{}\\).get\\('dbt_version','not found'\\)\\)\")",
+      "Bash(chmod +x \"d:/CODE/tfl/scripts/entrypoint.sh\")"
+    ]
+  }
+}

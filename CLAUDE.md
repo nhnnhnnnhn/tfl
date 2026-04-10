@@ -1,0 +1,138 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Running the service
+
+All ingestion commands run from the repo root. `src/main.py` inserts `src/` into `sys.path` at startup.
+
+```bash
+# Install dependencies
+pip install -r requirements.txt
+
+# Ingest line status
+python src/main.py line-status
+python src/main.py line-status --modes "tube,elizabeth-line"
+
+# Ingest arrivals (repeat --stop for multiple stops)
+python src/main.py arrivals --stop 940GZZLUOXC
+python src/main.py arrivals --stop 940GZZLUOXC --stop 490000173RA
+
+# Increase log verbosity
+LOG_LEVEL=DEBUG python src/main.py line-status
+```
+
+## dbt
+
+dbt commands run from inside `tfl_staging/`. The profile `tfl_staging` must exist in `~/.dbt/profiles.yml` (generated automatically when running via Docker).
+
+```bash
+cd tfl_staging
+dbt debug          # verify connection
+dbt run            # build staging views + mart tables
+dbt test           # run schema tests (not_null, unique)
+dbt run -s staging # run only staging layer
+dbt run -s marts   # run only marts layer
+```
+
+## Docker (full stack)
+
+The Docker setup bundles the ingestion service, dbt, and Airflow into a single custom image (`tfl-airflow:latest`).
+
+```bash
+# First-time setup
+docker compose build
+docker compose up -d postgres
+docker compose up airflow-init      # runs db upgrade + creates admin user, then exits
+
+# Start the stack
+docker compose up -d airflow-webserver airflow-scheduler
+
+# Airflow UI: http://localhost:8080
+# Credentials: admin / value of AIRFLOW_ADMIN_PASSWORD in .env
+```
+
+## Environment
+
+Copy `.env.example` → `.env` and fill in values. `config.py` calls `load_dotenv()` at import time and raises `EnvironmentError` with a clear message if any required variable is missing.
+
+Required variables: `TFL_APP_KEY`, `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_SCHEMA`, `SNOWFLAKE_ROLE`.
+
+Docker-only variables: `AIRFLOW_SECRET_KEY` (generate with `python -c "import secrets; print(secrets.token_hex(32))"`), `AIRFLOW_ADMIN_PASSWORD`.
+
+## Snowflake setup (one-time)
+
+```bash
+snowsql -a <account> -u <user> -f sql/ddl_raw_tables.sql
+```
+
+Update the `USE DATABASE TFL_DB;` line in the DDL file to match `SNOWFLAKE_DATABASE` before running. Also create the dbt output schema if it doesn't exist:
+
+```sql
+USE DATABASE TFL_DB;
+CREATE SCHEMA IF NOT EXISTS STAGING;
+GRANT ALL ON SCHEMA STAGING TO ROLE SYSADMIN;
+```
+
+## Architecture
+
+The full pipeline is: **TfL API → RAW → STAGING → MARTS → Power BI**
+
+```
+extractor → transformer → loader     (Python, writes to RAW schema)
+                    ↓
+              dbt staging             (views in STAGING schema, de-duplication)
+                    ↓
+              dbt marts               (tables in STAGING schema, aggregated for BI)
+```
+
+### Ingestion layer (`src/`)
+
+- **`tfl_client.py` — `TflClient`**: httpx client. Injects `app_key` into every request. `HTTPTransport(retries=3)` for connection retries; `raise_for_status()` for HTTP errors. Context manager.
+- **`extractors/`**: One file per TfL endpoint. Each `fetch_*` returns the raw `list[dict]` unchanged.
+- **`transformers/`**: One file per dataset. Each `transform_*` returns flat row dicts with four mandatory metadata columns: `ingestion_timestamp`, `load_date`, `source_endpoint`, `raw_payload`. The `raw_payload` value is passed as a raw `dict` — the loader handles VARIANT serialisation.
+- **`snowflake_loader.py` — `SnowflakeLoader`**: Generic. Detects `dict`/`list` column values and uses `PARSE_JSON(%s)` in `INSERT INTO … SELECT` form (not `VALUES`) to load them into Snowflake VARIANT columns. Runs individual `cursor.execute()` per row (not `executemany`) because Snowflake's multi-row rewrite optimisation is incompatible with `INSERT…SELECT`.
+- **`config.py`**: Frozen dataclasses loaded from env vars. Import-time `load_dotenv()`.
+- **`main.py`**: Wires the three stages. `run_line_status` exits on error; `run_arrivals` continues per-stop so one bad stop doesn't abort the rest.
+
+### dbt layer (`tfl_staging/`)
+
+- **Sources**: `TFL_DB.RAW` — the two tables written by the ingestion service.
+- **Staging** (`models/staging/`, materialized as views): Light pass-through cleaning. `stg_tfl_arrivals` de-duplicates by `prediction_id` keeping the latest `ingestion_timestamp` via `ROW_NUMBER()`.
+- **Marts** (`models/marts/`, materialized as tables): Aggregated for Power BI. `mart_line_disruptions` adds an `is_disrupted` boolean flag. `mart_arrivals_by_station` aggregates wait-time stats per station per day.
+
+### Orchestration (`dags/`)
+
+Single DAG `tfl_pipeline` runs hourly via Airflow `LocalExecutor`. Task graph:
+
+```
+ingest_line_status ──┐
+                     ├──► dbt_run ──► dbt_test
+ingest_arrivals    ──┘
+```
+
+`catchup=False`, `max_active_runs=1`, `retries=2`.
+
+### Docker (`Dockerfile`, `docker-compose.yml`, `scripts/`)
+
+- Single image based on `apache/airflow:2.10.5` with `dbt-snowflake==1.11.8` + `requirements.txt`.
+- `scripts/entrypoint.sh` generates `~/.dbt/profiles.yml` from env vars at container startup (so it never needs to be committed to git) then `exec`s the Airflow process.
+- `DBT_PROFILES_DIR=/opt/airflow/.dbt` is set in the compose environment.
+- `src/` and `tfl_staging/` are bind-mounted read-only — code changes don't require an image rebuild.
+
+## Adding a new endpoint
+
+1. `src/extractors/<name>.py` — `fetch_*` function using `TflClient.get()`
+2. `src/transformers/<name>.py` — `transform_*` returning flat row dicts with the four metadata columns; pass `dict`/`list` values as-is (don't call `json.dumps`)
+3. `sql/ddl_raw_tables.sql` — new `CREATE TABLE IF NOT EXISTS` block with a `VARIANT` column for `raw_payload`
+4. `src/main.py` — new sub-command wired to extractor + transformer + `loader.insert_rows("<table>", rows)`
+5. `tfl_staging/models/staging/<name>.sql` + `tfl_staging/models/marts/<name>.sql` — dbt models
+6. `dags/tfl_dag.py` — add a new `BashOperator` task upstream of `dbt_run`
+
+## Key conventions
+
+- **`raw_payload` column**: Every RAW table stores the full source JSON as VARIANT. Transformers pass the raw `dict` — never call `json.dumps` in transformers. The loader wraps it with `PARSE_JSON()` automatically.
+- **Metadata columns**: `ingestion_timestamp` (UTC `datetime`), `load_date` (`.date()`), `source_endpoint` (API path string), `raw_payload` must be on every row dict. Transformers own this, not the loader.
+- **TfL auth**: `app_key` query parameter only. `app_id` is no longer used and must not be added.
+- **Table name in `insert_rows`**: Pass unqualified name (e.g. `"raw_tfl_line_status"`); the loader uses the schema from `SnowflakeConfig`. Pass fully-qualified only to target a different schema.
+- **dbt schema split**: Ingestion writes to `RAW` (set by `SNOWFLAKE_SCHEMA` env var). dbt reads from `RAW` and writes to `STAGING` (hardcoded in `scripts/entrypoint.sh` and `~/.dbt/profiles.yml`).
