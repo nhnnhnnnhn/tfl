@@ -16,6 +16,7 @@ RUN mkdir -p /opt/airflow/.dbt
 # Entrypoint script — generates dbt profiles.yml from env vars, then exec's
 # the Airflow command passed by docker-compose (webserver, scheduler, etc.).
 COPY scripts/entrypoint.sh /opt/airflow/scripts/entrypoint.sh
+RUN chmod +x /opt/airflow/scripts/entrypoint.sh
 
 # src/ and tfl_staging/ are bind-mounted at runtime (see docker-compose.yml)
 # so no COPY is needed for project code.
