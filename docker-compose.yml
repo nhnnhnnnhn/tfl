@@ -27,6 +27,8 @@ x-airflow-common: &airflow-common
     SNOWFLAKE_SCHEMA: ${SNOWFLAKE_SCHEMA}
     SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE}
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
 
   volumes:
     - ./src:/opt/airflow/src:ro

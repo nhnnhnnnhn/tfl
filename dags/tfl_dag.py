@@ -12,7 +12,12 @@ Schedule: hourly. catchup=False so no back-fill on first deploy.
 
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timedelta
+
+# src/ is bind-mounted at /opt/airflow/src inside the container.
+sys.path.insert(0, "/opt/airflow/src")
+from notifications import on_failure, on_success  # noqa: E402
 
 from airflow.models.dag import DAG
 from airflow.operators.bash import BashOperator
@@ -50,6 +55,8 @@ with DAG(
     max_active_runs=1,
     default_args=default_args,
     tags=["tfl", "portfolio"],
+    on_success_callback=on_success,
+    on_failure_callback=on_failure,
 ) as dag:
 
     ingest_line_status = BashOperator(
