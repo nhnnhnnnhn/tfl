@@ -78,13 +78,23 @@ class SnowflakeLoader:
 
         logger.info("Loading %d rows into %s …", len(rows), table)
 
-        # executemany only works with VALUES literals; INSERT…SELECT (needed for
-        # PARSE_JSON) requires individual execute calls.
+        # Batch rows using INSERT…SELECT with UNION ALL so the warehouse
+        # processes fewer statements.  Chunk size 100 keeps SQL well under
+        # Snowflake's ~1 MB statement-size limit.
+        row_template = f"SELECT {', '.join(placeholders)}"
+        chunk_size = 100
         inserted = 0
+
         with self._connect() as conn:
             with conn.cursor() as cursor:
-                for row_values in values:
-                    cursor.execute(sql, row_values)
+                for i in range(0, len(values), chunk_size):
+                    chunk = values[i : i + chunk_size]
+                    batch_sql = (
+                        f"INSERT INTO {table} ({col_list}) "
+                        + " UNION ALL ".join([row_template] * len(chunk))
+                    )
+                    flat_params = [v for row_values in chunk for v in row_values]
+                    cursor.execute(batch_sql, flat_params)
                     inserted += cursor.rowcount
 
         logger.info("Loaded %d rows into %s", inserted, table)

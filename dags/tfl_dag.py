@@ -2,15 +2,16 @@
 dags/tfl_dag.py — TfL data pipeline, split into two DAGs:
 
   tfl_ingest   — runs every 15 minutes: fetch TfL API → INSERT into RAW tables
-                 + update stg_tfl_arrivals incremental table (cheap merge).
-                 mart_incoming_trains is a view on stg_tfl_arrivals so it stays
-                 fresh automatically after each ingest.
+                 + incrementally merge both staging tables.
+                 mart_incoming_trains, mart_current_line_status, and
+                 mart_station_disruption are views on the staging tables so
+                 they stay fresh automatically after each ingest.
 
-  tfl_transform — runs hourly: rebuild the 5 historical mart tables incrementally.
-                  dbt_test runs after so schema tests gate the mart refresh.
+  tfl_transform — runs hourly: incrementally rebuild the 5 historical mart
+                  tables, then run schema tests scoped to marts only.
 
-Cost rationale: Python INSERTs and the stg merge are near-zero Snowflake credit.
-All expensive CREATE TABLE AS SELECT work happens once per hour, not 4× per hour.
+Cost rationale: Python INSERTs and the staging merges are near-zero credit.
+All expensive CTAS work happens once per hour, not 4× per hour.
 """
 
 from __future__ import annotations
@@ -42,7 +43,10 @@ _STOP_FLAGS = " ".join(f"--stop {sid}" for sid in ARRIVAL_STOP_IDS)
 
 PROJECT_DIR = "/opt/airflow"
 DBT_PROJECT_DIR = f"{PROJECT_DIR}/tfl_staging"
-DBT_FLAGS = "--profiles-dir $DBT_PROFILES_DIR --log-path /tmp/dbt --target-path /tmp/dbt-target"
+DBT_FLAGS = (
+    "--profiles-dir $DBT_PROFILES_DIR"
+    " --log-path /tmp/dbt --target-path /tmp/dbt-target"
+)
 
 _default_args = {
     "owner": "airflow",
@@ -52,18 +56,19 @@ _default_args = {
 
 # ---------------------------------------------------------------------------
 # DAG 1: ingest — every 15 minutes
-# Fetches TfL API and writes to RAW. Also updates stg_tfl_arrivals so that
-# mart_incoming_trains (a view) always reflects the latest predictions.
+# Fetches TfL API → RAW tables, then incrementally merges both staging
+# tables so the three view-based marts always reflect the latest data.
 # ---------------------------------------------------------------------------
 with DAG(
     dag_id="tfl_ingest",
-    description="Fetch TfL API → RAW tables + refresh stg_tfl_arrivals.",
+    description="Fetch TfL API → RAW + refresh staging tables.",
     schedule="*/15 * * * *",
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
     default_args=_default_args,
     tags=["tfl", "portfolio"],
+    on_success_callback=on_success,
     on_failure_callback=on_failure,
 ) as ingest_dag:
 
@@ -77,12 +82,12 @@ with DAG(
         bash_command=f"cd {PROJECT_DIR} && python src/main.py arrivals {_STOP_FLAGS}",
     )
 
-    # Incremental merge: only processes rows newer than the current table max.
-    # Near-zero cost compared to a full dbt run.
+    # Incremental merge of both staging tables — near-zero cost.
     dbt_refresh_staging = BashOperator(
         task_id="dbt_refresh_staging",
         bash_command=(
-            f"cd {DBT_PROJECT_DIR} && dbt run -s stg_tfl_arrivals {DBT_FLAGS}"
+            f"cd {DBT_PROJECT_DIR} && dbt run"
+            f" -s stg_tfl_arrivals stg_tfl_line_status {DBT_FLAGS}"
         ),
     )
 
@@ -90,7 +95,8 @@ with DAG(
 
 # ---------------------------------------------------------------------------
 # DAG 2: transform — every hour
-# Rebuilds the 5 historical mart tables (incremental) and runs schema tests.
+# Incrementally rebuilds the 5 historical mart tables, then runs schema
+# tests scoped to marts only (avoids re-scanning staging tables).
 # ---------------------------------------------------------------------------
 with DAG(
     dag_id="tfl_transform",
@@ -107,16 +113,12 @@ with DAG(
 
     dbt_run = BashOperator(
         task_id="dbt_run",
-        bash_command=(
-            f"cd {DBT_PROJECT_DIR} && dbt run -s marts {DBT_FLAGS}"
-        ),
+        bash_command=f"cd {DBT_PROJECT_DIR} && dbt run -s marts {DBT_FLAGS}",
     )
 
     dbt_test = BashOperator(
         task_id="dbt_test",
-        bash_command=(
-            f"cd {DBT_PROJECT_DIR} && dbt test {DBT_FLAGS}"
-        ),
+        bash_command=f"cd {DBT_PROJECT_DIR} && dbt test -s marts {DBT_FLAGS}",
     )
 
     dbt_run >> dbt_test

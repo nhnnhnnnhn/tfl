@@ -1,6 +1,18 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key=['line_id', 'ingestion_timestamp', 'status_severity'],
+        incremental_strategy='merge'
+    )
+}}
+
 with source as (
 
     select * from {{ source('raw', 'raw_tfl_line_status') }}
+
+    {% if is_incremental() %}
+    where ingestion_timestamp > (select max(ingestion_timestamp) from {{ this }})
+    {% endif %}
 
 ),
 

@@ -17,6 +17,6 @@ clean-targets:
 models:
   tfl_staging:
     staging:
-      +materialized: view
+      +materialized: incremental
     marts:
-      +materialized: table
+      +materialized: incremental

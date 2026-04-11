@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS raw_tfl_line_status (
     ingestion_timestamp          TIMESTAMP_TZ  NOT NULL    COMMENT 'UTC timestamp when the API call was made',
     load_date                    DATE          NOT NULL    COMMENT 'Calendar date of the ingestion run (partition helper)'
 )
-COMMENT = 'Raw TfL line status; loaded by the Python ingestion service.';
+COMMENT = 'Raw TfL line status; loaded by the Python ingestion service.'
+CLUSTER BY (ingestion_timestamp);
 
 
 -- ---------------------------------------------------------------------------
@@ -75,4 +76,5 @@ CREATE TABLE IF NOT EXISTS raw_tfl_arrivals (
     ingestion_timestamp          TIMESTAMP_TZ  NOT NULL    COMMENT 'UTC timestamp when the API call was made',
     load_date                    DATE          NOT NULL    COMMENT 'Calendar date of the ingestion run'
 )
-COMMENT = 'Raw TfL arrival predictions; loaded by the Python ingestion service.';
+COMMENT = 'Raw TfL arrival predictions; loaded by the Python ingestion service.'
+CLUSTER BY (ingestion_timestamp);
