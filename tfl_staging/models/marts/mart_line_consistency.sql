@@ -58,7 +58,10 @@ daily as (
         round(
             100.0 * greatest(
                 0,
-                1 - div0(avg(stddev_wait_mins), avg(avg_wait_mins))
+                1 - div0(
+                    coalesce(avg(stddev_wait_mins), 0),
+                    coalesce(avg(avg_wait_mins), 0)
+                )
             ),
             1
         )                                   as consistency_score,
@@ -69,13 +72,13 @@ daily as (
         --         classic sign of train bunching.
         -- ----------------------------------------------------------------
         round(
-            div0(max(max_wait_mins), avg(avg_wait_mins)),
+            div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)),
             2
         )                                   as bunching_ratio,
 
         case
-            when div0(max(max_wait_mins), avg(avg_wait_mins)) >= 3 then 'Severe'
-            when div0(max(max_wait_mins), avg(avg_wait_mins)) >= 2 then 'Moderate'
+            when div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)) >= 3 then 'Severe'
+            when div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)) >= 2 then 'Moderate'
             else 'Normal'
         end                                 as bunching_level,
 
