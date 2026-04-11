@@ -11,6 +11,16 @@ by_station_hour as (
         station_name,
         load_date,
         hour(ingestion_timestamp)                         as hour_of_day,
+        dayofweek(ingestion_timestamp)                    as day_of_week,   -- 0=Sun … 6=Sat
+        dayname(ingestion_timestamp)                      as day_name,
+
+        -- Peak hours: 07-09 and 17-19 weekdays
+        case
+            when dayofweek(ingestion_timestamp) in (0, 6)   then 'Weekend'
+            when hour(ingestion_timestamp) between 7 and 9   then 'AM Peak'
+            when hour(ingestion_timestamp) between 17 and 19 then 'PM Peak'
+            else 'Off-Peak'
+        end                                               as period_type,
 
         count(*)                                          as total_predictions,
         count(distinct line_id)                           as lines_count,
@@ -22,7 +32,7 @@ by_station_hour as (
         round(max(time_to_station_secs) / 60.0, 1)       as max_wait_mins
 
     from arrivals
-    group by naptan_id, station_name, load_date, hour(ingestion_timestamp)
+    group by naptan_id, station_name, load_date, hour(ingestion_timestamp), dayofweek(ingestion_timestamp), dayname(ingestion_timestamp)
 
 )
 

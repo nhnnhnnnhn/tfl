@@ -40,9 +40,15 @@ models:
         tests:
           - not_null
       - name: hour_of_day
-        description: "UTC hour (0–23) of the ingestion run — enables rush-hour vs off-peak analysis"
+        description: "UTC hour (0–23) — enables rush-hour vs off-peak analysis"
         tests:
           - not_null
+      - name: day_of_week
+        description: "Day of week as integer (0=Sun … 6=Sat)"
+      - name: day_name
+        description: "Day of week as name (e.g. Monday)"
+      - name: period_type
+        description: "AM Peak / PM Peak / Off-Peak / Weekend"
       - name: total_predictions
         description: "Total arrival predictions recorded for this station in this hour"
       - name: lines_count
@@ -55,3 +61,75 @@ models:
         description: "Shortest time-to-station recorded, in minutes"
       - name: max_wait_mins
         description: "Longest time-to-station recorded, in minutes"
+
+  - name: mart_current_line_status
+    description: >
+      One row per line — the single most recent status snapshot.
+      Grain: line_id (unique). Powers the current status table/map visual.
+    columns:
+      - name: line_id
+        tests: [not_null, unique]
+      - name: line_name
+        tests: [not_null]
+      - name: is_disrupted
+        description: "True when status_severity < 10"
+        tests: [not_null]
+      - name: disruption_level
+        description: "Good Service / Minor Disruption / Major Disruption"
+      - name: last_updated
+        description: "UTC timestamp of the most recent API snapshot"
+        tests: [not_null]
+
+  - name: mart_incoming_trains
+    description: >
+      Most recent arrival prediction per vehicle per station, filtered to the
+      last 30 minutes. Sorted by time_to_station_secs.
+      Powers the real-time incoming trains board.
+    columns:
+      - name: naptan_id
+        tests: [not_null]
+      - name: time_to_station_mins
+        description: "Minutes until the train arrives (rounded to 1 dp)"
+      - name: expected_arrival
+        description: "Predicted arrival datetime (UTC)"
+
+  - name: mart_arrivals_by_line
+    description: >
+      Wait-time statistics aggregated per line per day per hour.
+      Grain: (line_id, load_date, hour_of_day).
+      Powers avg wait by line and heatmap delay (line dimension).
+    columns:
+      - name: line_id
+        tests: [not_null]
+      - name: load_date
+        tests: [not_null]
+      - name: hour_of_day
+        tests: [not_null]
+      - name: period_type
+        description: "AM Peak / PM Peak / Off-Peak / Weekend"
+      - name: avg_wait_mins
+        description: "Average time-to-station across all predictions for this line+hour"
+      - name: reliability_score
+        description: "Not in this model — see mart_line_reliability"
+
+  - name: mart_line_reliability
+    description: >
+      Daily reliability metrics per line derived from status snapshots.
+      Grain: (line_id, load_date).
+      Powers delay count by day, reliability score, and worst-performing lines.
+    columns:
+      - name: line_id
+        tests: [not_null]
+      - name: load_date
+        tests: [not_null]
+      - name: reliability_score
+        description: "% of snapshots showing Good Service (0–100). Higher = more reliable."
+        tests: [not_null]
+      - name: disrupted_snapshots
+        description: "Count of snapshots where any disruption was active"
+      - name: severe_snapshots
+        description: "Count of snapshots with severity <= 5 (major disruptions)"
+      - name: worst_severity
+        description: "Lowest severity code seen that day (lower = worse)"
+      - name: disruption_reasons
+        description: "Pipe-separated disruption reason texts for the day"
