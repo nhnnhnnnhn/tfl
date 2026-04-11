@@ -65,9 +65,6 @@ class SnowflakeLoader:
             for col in columns
         ]
         col_list = ", ".join(columns)
-        # Use SELECT instead of VALUES so PARSE_JSON() is allowed —
-        # Snowflake permits function calls in SELECT but not in VALUES literals.
-        sql = f"INSERT INTO {table} ({col_list}) SELECT {', '.join(placeholders)}"
 
         # Build list-of-tuples; serialise dict/list values to JSON strings so
         # PARSE_JSON() receives valid input.
