@@ -1,0 +1,30 @@
+version: 2
+
+snapshots:
+  - name: snap_tfl_line_status
+    description: >
+      SCD Type 2 snapshot of TfL line status. One record per line per distinct
+      status period. dbt_valid_from / dbt_valid_to bracket the time window during
+      which each status was active. dbt_valid_to is NULL for the currently active
+      record. Multiple simultaneous disruptions on the same line are collapsed to
+      the most severe (lowest status_severity).
+    columns:
+      - name: dbt_scd_id
+        description: Surrogate key for this version row (SHA-1 of unique_key + check_cols).
+        tests:
+          - unique
+          - not_null
+      - name: line_id
+        description: TfL line identifier (e.g. "central").
+        tests:
+          - not_null
+      - name: status_severity
+        description: Numeric severity code; 10 = Good Service, lower = worse.
+        tests:
+          - not_null
+      - name: dbt_valid_from
+        description: Timestamp (UTC) when this status version became active.
+        tests:
+          - not_null
+      - name: dbt_valid_to
+        description: Timestamp (UTC) when this version was superseded; NULL if currently active.

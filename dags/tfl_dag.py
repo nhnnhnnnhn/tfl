@@ -91,7 +91,14 @@ with DAG(
         ),
     )
 
-    [ingest_line_status, ingest_arrivals] >> dbt_refresh_staging
+    # SCD Type 2 snapshot — detects status changes and closes/opens records.
+    # Runs after staging so it sees the freshly merged rows.
+    dbt_snapshot = BashOperator(
+        task_id="dbt_snapshot",
+        bash_command=f"cd {DBT_PROJECT_DIR} && dbt snapshot {DBT_FLAGS}",
+    )
+
+    [ingest_line_status, ingest_arrivals] >> dbt_refresh_staging >> dbt_snapshot
 
 # ---------------------------------------------------------------------------
 # DAG 2: transform — every hour

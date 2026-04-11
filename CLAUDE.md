@@ -29,16 +29,18 @@ dbt commands run from inside `tfl_staging/`. The profile `tfl_staging` must exis
 ```bash
 cd tfl_staging
 dbt debug          # verify connection
-dbt run            # build staging views + mart tables
-dbt test           # run schema tests (not_null, unique)
+dbt run            # build all models
+dbt test           # run all schema tests
 dbt run -s staging # run only staging layer
 dbt run -s marts   # run only marts layer
-dbt run -s mart_line_reliability   # run a single model
+dbt test -s marts  # run only mart tests (used in the transform DAG)
+dbt seed           # load the stations.csv seed into Snowflake
+
+# One-time / recovery full-refresh for a specific model
+dbt run --full-refresh -s mart_line_consistency
 ```
 
 ## Docker (full stack)
-
-The Docker setup bundles the ingestion service, dbt, and Airflow into a single custom image (`tfl-airflow:latest`).
 
 ```bash
 # First-time setup
@@ -51,12 +53,26 @@ docker compose up -d airflow-webserver airflow-scheduler
 
 # Airflow UI: http://localhost:8080
 # Credentials: admin / value of AIRFLOW_ADMIN_PASSWORD in .env
-
-# Restart scheduler only (picks up DAG/code changes without full rebuild)
-docker compose restart airflow-scheduler
 ```
 
-`src/`, `tfl_staging/`, and `dags/` are bind-mounted read-only — code changes there do **not** require `docker compose build`. A rebuild is only needed when `Dockerfile`, `requirements.txt`, or `scripts/entrypoint.sh` changes.
+## Linting
+
+```bash
+pip install ruff
+ruff check src/ dags/
+```
+
+CI runs this automatically on every push and PR.
+
+## CI / CD
+
+`.github/workflows/ci-cd.yml` runs two jobs on every push/PR to `main`:
+1. **lint** — `ruff check src/ dags/`
+2. **docker-build** — builds the image without pushing (verifies the Dockerfile is valid)
+
+On push to `main` only, a third **deploy** job SSHs into the server (via Tailscale), runs `git pull` and `docker compose up --build -d`.
+
+Required GitHub Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`.
 
 ## Environment
 
@@ -64,9 +80,9 @@ Copy `.env.example` → `.env` and fill in values. `config.py` calls `load_doten
 
 Required variables: `TFL_APP_KEY`, `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_SCHEMA`, `SNOWFLAKE_ROLE`.
 
-Docker-only variables: `AIRFLOW_SECRET_KEY` (generate with `python -c "import secrets; print(secrets.token_hex(32))"`), `AIRFLOW_ADMIN_PASSWORD`.
+Docker-only: `AIRFLOW_SECRET_KEY`, `AIRFLOW_ADMIN_PASSWORD`.
 
-Optional Telegram notifications: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. If unset, notifications are silently skipped — the pipeline still runs.
+Optional: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` — if set, Airflow DAG success/failure callbacks send a Telegram message.
 
 ## Snowflake setup (one-time)
 
@@ -74,7 +90,15 @@ Optional Telegram notifications: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. If un
 snowsql -a <account> -u <user> -f sql/ddl_raw_tables.sql
 ```
 
-Update the `USE DATABASE TFL_DB;` line in the DDL file to match `SNOWFLAKE_DATABASE` before running. Also create the dbt output schema if it doesn't exist:
+Both raw tables are clustered by `ingestion_timestamp`. For tables that already exist:
+
+```sql
+ALTER TABLE RAW.raw_tfl_arrivals CLUSTER BY (ingestion_timestamp);
+ALTER TABLE RAW.raw_tfl_line_status CLUSTER BY (ingestion_timestamp);
+ALTER WAREHOUSE COMPUTE_WH SET AUTO_SUSPEND = 60;
+```
+
+Also create the dbt output schema if it doesn't exist:
 
 ```sql
 USE DATABASE TFL_DB;
@@ -84,91 +108,90 @@ GRANT ALL ON SCHEMA STAGING TO ROLE SYSADMIN;
 
 ## Architecture
 
-The full pipeline is: **TfL API → RAW → STAGING → MARTS → Power BI**
+**Full pipeline:** TfL API → RAW → STAGING → MARTS → Power BI
 
 ```
 extractor → transformer → loader     (Python, writes to RAW schema)
                     ↓
-              dbt staging             (views in STAGING schema, de-duplication)
+              dbt staging             (incremental tables in STAGING schema)
                     ↓
-              dbt marts               (tables in STAGING schema, aggregated for BI)
+              dbt marts               (incremental tables in STAGING schema, for BI)
 ```
+
+### Orchestration — two DAGs
+
+`dags/tfl_dag.py` defines **two DAGs** with different schedules:
+
+**`tfl_ingest` (every 15 minutes)**
+```
+ingest_line_status ──┐
+                     ├──► dbt_refresh_staging
+ingest_arrivals    ──┘    (dbt run -s stg_tfl_arrivals stg_tfl_line_status)
+```
+Fetches TfL API into RAW, then incrementally merges both staging tables. The three view-based marts (`mart_current_line_status`, `mart_station_disruption`, `mart_incoming_trains`) refresh automatically since they're views on the staging tables.
+
+**`tfl_transform` (every hour)**
+```
+dbt_run ──► dbt_test
+(-s marts)  (-s marts)
+```
+Incrementally rebuilds the five historical mart tables, then runs schema tests scoped to marts only.
 
 ### Ingestion layer (`src/`)
 
-- **`tfl_client.py` — `TflClient`**: httpx client. Injects `app_key` into every request. `HTTPTransport(retries=3)` for connection retries; `raise_for_status()` for HTTP errors. Context manager.
+- **`tfl_client.py` — `TflClient`**: httpx client. Injects `app_key` into every request. `HTTPTransport(retries=3)`. Context manager.
 - **`extractors/`**: One file per TfL endpoint. Each `fetch_*` returns the raw `list[dict]` unchanged.
-- **`transformers/`**: One file per dataset. Each `transform_*` returns flat row dicts with four mandatory metadata columns: `ingestion_timestamp`, `load_date`, `source_endpoint`, `raw_payload`. The `raw_payload` value is passed as a raw `dict` — the loader handles VARIANT serialisation.
-- **`snowflake_loader.py` — `SnowflakeLoader`**: Generic. Detects `dict`/`list` column values and uses `PARSE_JSON(%s)` in `INSERT INTO … SELECT` form (not `VALUES`) to load them into Snowflake VARIANT columns. Runs individual `cursor.execute()` per row (not `executemany`) because Snowflake's multi-row rewrite optimisation is incompatible with `INSERT…SELECT`.
+- **`transformers/`**: One file per dataset. Each `transform_*` returns flat row dicts with four mandatory metadata columns: `ingestion_timestamp`, `load_date`, `source_endpoint`, `raw_payload`. Pass `dict`/`list` values as-is — never call `json.dumps` in transformers.
+- **`snowflake_loader.py` — `SnowflakeLoader`**: Detects `dict`/`list` column values and uses `PARSE_JSON(%s)` in `INSERT INTO … SELECT UNION ALL` form. Batches 100 rows per statement to avoid Snowflake's ~1 MB SQL limit.
+- **`notifications.py`**: Telegram `on_success` / `on_failure` callbacks for Airflow DAGs. Silently no-ops if credentials are missing.
 - **`config.py`**: Frozen dataclasses loaded from env vars. Import-time `load_dotenv()`.
-- **`main.py`**: Wires the three stages. `run_line_status` exits on error; `run_arrivals` continues per-stop so one bad stop doesn't abort the rest.
-- **`notifications.py`**: Telegram callbacks for Airflow (`on_success`, `on_failure`). Both are DAG-level callbacks — `on_failure` fires on any task failure, `on_success` fires when the full DAG run completes. Notification errors are swallowed so they never fail the pipeline.
 
 ### dbt layer (`tfl_staging/`)
 
-- **Sources**: `TFL_DB.RAW` — the two tables written by the ingestion service.
-- **Staging** (`models/staging/`, materialized as views): Light pass-through cleaning. `stg_tfl_arrivals` de-duplicates by `prediction_id` keeping the latest `ingestion_timestamp` via `ROW_NUMBER()`.
-- **Marts** (`models/marts/`, materialized as tables):
+**Sources**: `TFL_DB.RAW` — the two tables written by the ingestion service.
 
-| Model | Grain | Powers |
-|---|---|---|
-| `mart_current_line_status` | line_id (unique) | Current status snapshot per line |
-| `mart_line_disruptions` | line × ingestion run | Historical disruption log |
-| `mart_line_reliability` | line × date | Reliability score, disruption count |
-| `mart_arrivals_by_station` | station × date × hour | Wait times, peak/off-peak by station |
-| `mart_arrivals_by_line` | line × date × hour | Wait times, stddev, peak/off-peak by line |
-| `mart_incoming_trains` | prediction (last 30 min) | Real-time next trains board |
-| `mart_station_disruption` | naptan_id (unique) | Station map: worst disruption per station aggregated from all lines serving it via `SPLIT_TO_TABLE` |
-| `mart_line_consistency` | line × date | Consistency score (0–100), bunching ratio, peak vs off-peak stddev |
+**Staging** (`models/staging/`, both materialized as incremental tables):
+- `stg_tfl_arrivals` — de-duplicates by `prediction_id` keeping latest `ingestion_timestamp` via `ROW_NUMBER()`. Unique key: `prediction_id`.
+- `stg_tfl_line_status` — pass-through incremental merge. Unique key: `(line_id, ingestion_timestamp, status_severity)`.
 
-- **Seeds** (`seeds/`): `stations.csv` — TfL station reference data (naptan_id, name, lat/lon, zone, borough, modes, lines). Generated by `scripts/fetch_stations.py`; commit the CSV and run `dbt seed` to reload. Required by `mart_station_disruption`.
+**Marts** (`models/marts/`, all incremental):
 
-### Orchestration (`dags/`)
+| Model | Grain | Materialization | Notes |
+|-------|-------|-----------------|-------|
+| `mart_line_disruptions` | line × ingestion run | incremental | `is_disrupted` flag |
+| `mart_line_reliability` | (line_id, load_date) | incremental | reliability_score, worst_severity |
+| `mart_arrivals_by_station` | (naptan_id, load_date, hour_of_day) | incremental | peak period tagging |
+| `mart_arrivals_by_line` | (line_id, load_date, hour_of_day) | incremental | stddev_wait_mins for consistency |
+| `mart_line_consistency` | (line_id, load_date) | incremental | consistency_score, bunching_ratio |
+| `mart_current_line_status` | line_id | **view** | Most recent snapshot only |
+| `mart_incoming_trains` | (naptan_id, prediction_id) | **view** | Last 30 min, for real-time board |
+| `mart_station_disruption` | naptan_id | **view** | Joins stations seed + current status |
 
-Single DAG `tfl_pipeline` runs every 15 minutes via Airflow `LocalExecutor`. Task graph:
-
-```
-ingest_line_status ──┐
-                     ├──► dbt_run ──► dbt_test
-ingest_arrivals    ──┘
-```
-
-`catchup=False`, `max_active_runs=1`, `retries=2`. DAG-level `on_success_callback` and `on_failure_callback` send Telegram messages. The callbacks are imported from `src/notifications.py` via `sys.path.insert(0, "/opt/airflow/src")`.
+**Seed**: `seeds/stations.csv` — static station reference (naptan_id, name, lat/lon, fare_zone, lines). Run `dbt seed` once after first setup or when the CSV changes.
 
 ### Docker (`Dockerfile`, `docker-compose.yml`, `scripts/`)
 
 - Single image based on `apache/airflow:2.10.5` with `dbt-snowflake==1.11.8` + `requirements.txt`.
-- `scripts/entrypoint.sh` generates `~/.dbt/profiles.yml` from env vars at container startup (so it never needs to be committed to git) then `exec`s the Airflow process.
+- `scripts/entrypoint.sh` generates `~/.dbt/profiles.yml` from env vars at container startup, then `exec`s the Airflow process.
 - `DBT_PROFILES_DIR=/opt/airflow/.dbt` is set in the compose environment.
-- `src/` and `tfl_staging/` are bind-mounted read-only — code changes don't require an image rebuild.
-
-## Generating station seed data
-
-Run once (or when TfL opens new stations):
-
-```bash
-python scripts/fetch_stations.py   # writes tfl_staging/seeds/stations.csv
-cd tfl_staging && dbt seed         # loads CSV → STAGING.stations
-```
-
-`scripts/fetch_stations.py` pages through `/StopPoint/Mode/{modes}`, filters to `NaptanMetroStation` and `NaptanRailStation` stop types, de-duplicates by `naptanId`, and strips verbose TfL name suffixes. Uses `load_tfl_config()` from `src/config.py` — requires `TFL_APP_KEY` in `.env`.
-
-## Adding a new endpoint
-
-1. `src/extractors/<name>.py` — `fetch_*` function using `TflClient.get()`
-2. `src/transformers/<name>.py` — `transform_*` returning flat row dicts with the four metadata columns; pass `dict`/`list` values as-is (don't call `json.dumps`)
-3. `sql/ddl_raw_tables.sql` — new `CREATE TABLE IF NOT EXISTS` block with a `VARIANT` column for `raw_payload`
-4. `src/main.py` — new sub-command wired to extractor + transformer + `loader.insert_rows("<table>", rows)`
-5. `tfl_staging/models/staging/<name>.sql` + `tfl_staging/models/marts/<name>.sql` — dbt models
-6. `dags/tfl_dag.py` — add a new `BashOperator` task upstream of `dbt_run`
+- `src/`, `tfl_staging/`, and `dags/` are bind-mounted read-only — code changes don't require a rebuild (only dependency changes do).
 
 ## Key conventions
 
 - **`raw_payload` column**: Every RAW table stores the full source JSON as VARIANT. Transformers pass the raw `dict` — never call `json.dumps` in transformers. The loader wraps it with `PARSE_JSON()` automatically.
 - **Metadata columns**: `ingestion_timestamp` (UTC `datetime`), `load_date` (`.date()`), `source_endpoint` (API path string), `raw_payload` must be on every row dict. Transformers own this, not the loader.
-- **TfL auth**: `app_key` query parameter only. `app_id` is no longer used and must not be added.
-- **Table name in `insert_rows`**: Pass unqualified name (e.g. `"raw_tfl_line_status"`); the loader uses the schema from `SnowflakeConfig`. Pass fully-qualified only to target a different schema.
-- **dbt schema split**: Ingestion writes to `RAW` (set by `SNOWFLAKE_SCHEMA` env var). dbt reads from `RAW` and writes to `STAGING` (hardcoded in `scripts/entrypoint.sh` and `~/.dbt/profiles.yml`).
-- **Snowflake SQL constraints in dbt**: Do not use `MIN_BY()` — it fails when the sort column comes from a CTE. Use `QUALIFY ROW_NUMBER() OVER (PARTITION BY … ORDER BY …) = 1` instead. Do not combine `LISTAGG(DISTINCT …)` with `WITHIN GROUP (ORDER BY …)` — Snowflake rejects this combination.
-- **`mart_station_disruption` depends on `stations` seed**: always run `dbt seed` before `dbt run` in a fresh environment, or the seed table will be missing and the mart will fail.
-- **Power BI data model**: `mart_current_line_status`, `mart_incoming_trains`, and `mart_station_disruption` use DirectQuery (real-time); all other marts and the `stations` seed use Import. Enable Composite Model in Power BI options to mix both modes. Never pull `line_name` for an axis from a different table than the one the measures query — filter context will not propagate across marts that have no defined relationship.
+- **TfL auth**: `app_key` query parameter only. `app_id` is no longer used.
+- **Table name in `insert_rows`**: Pass unqualified name (e.g. `"raw_tfl_line_status"`); the loader prepends the configured schema.
+- **dbt schema split**: Ingestion writes to `RAW`. dbt reads from `RAW` and writes to `STAGING` (hardcoded in `scripts/entrypoint.sh`).
+- **Incremental filter pattern**: Both staging models use `where ingestion_timestamp > (select max(ingestion_timestamp) from {{ this }})`. Mart incrementals use `where load_date >= dateadd('day', -1, max(load_date))` to allow late-arriving data to merge.
+- **NULL-safe aggregation**: `stddev()` returns NULL for single-row groups. Use `coalesce(stddev_col, 0)` before feeding into `div0()` — `div0` handles zero divisors but not NULL divisors.
+- **`dbt test -s marts`**: The transform DAG scopes tests to marts only. This avoids re-scanning the full staging tables (which have their own unique-key tests that are expensive at scale).
+
+## Adding a new endpoint
+
+1. `src/extractors/<name>.py` — `fetch_*` using `TflClient.get()`
+2. `src/transformers/<name>.py` — `transform_*` returning flat row dicts with the four metadata columns
+3. `sql/ddl_raw_tables.sql` — new `CREATE TABLE IF NOT EXISTS` with `VARIANT` column, `CLUSTER BY (ingestion_timestamp)`
+4. `src/main.py` — new sub-command wired to extractor + transformer + `loader.insert_rows("<table>", rows)`
+5. `tfl_staging/models/staging/<name>.sql` + `models/marts/<name>.sql` — dbt models
+6. `dags/tfl_dag.py` — add a new `BashOperator` to `tfl_ingest` upstream of `dbt_refresh_staging`
