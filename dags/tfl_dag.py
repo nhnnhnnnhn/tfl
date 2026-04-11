@@ -49,7 +49,7 @@ default_args = {
 with DAG(
     dag_id="tfl_pipeline",
     description="Ingest TfL line status and arrivals, then transform with dbt.",
-    schedule="*/15 * * * *",
+    schedule="0 * * * *",
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,

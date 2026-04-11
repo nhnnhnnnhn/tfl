@@ -1,3 +1,5 @@
+{{ config(materialized='view') }}
+
 -- mart_current_line_status.sql
 -- One row per line — the single most recent status snapshot.
 -- Grain: line_id (unique)

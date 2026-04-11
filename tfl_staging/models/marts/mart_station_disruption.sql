@@ -1,3 +1,5 @@
+{{ config(materialized='view') }}
+
 -- mart_station_disruption.sql
 -- Joins each station to its current line disruption status.
 -- Grain: one row per station — aggregated up from the station-line level.

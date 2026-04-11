@@ -1,3 +1,5 @@
+{{ config(materialized='view') }}
+
 -- mart_incoming_trains.sql
 -- Most recent arrival prediction per vehicle per station, sorted by
 -- time_to_station_secs so Power BI can show a "next trains" board.

@@ -1,3 +1,11 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key=['line_id', 'load_date'],
+        incremental_strategy='merge'
+    )
+}}
+
 -- mart_line_consistency.sql
 -- Daily service consistency metrics per line.
 -- Grain: (line_id, load_date)
@@ -10,6 +18,10 @@
 with hourly as (
 
     select * from {{ ref('mart_arrivals_by_line') }}
+
+    {% if is_incremental() %}
+    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
+    {% endif %}
 
 ),
 

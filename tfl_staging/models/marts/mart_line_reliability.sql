@@ -1,3 +1,11 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key=['line_id', 'load_date'],
+        incremental_strategy='merge'
+    )
+}}
+
 -- mart_line_reliability.sql
 -- Daily reliability metrics per line derived from status snapshots.
 -- Grain: (line_id, load_date)
@@ -11,6 +19,10 @@
 with disruptions as (
 
     select * from {{ ref('stg_tfl_line_status') }}
+
+    {% if is_incremental() %}
+    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
+    {% endif %}
 
 ),
 

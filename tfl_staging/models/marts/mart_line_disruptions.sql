@@ -1,6 +1,18 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key=['line_id', 'ingestion_timestamp', 'status_severity'],
+        incremental_strategy='merge'
+    )
+}}
+
 with line_status as (
 
     select * from {{ ref('stg_tfl_line_status') }}
+
+    {% if is_incremental() %}
+    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
+    {% endif %}
 
 ),
 

@@ -1,6 +1,21 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key='prediction_id',
+        incremental_strategy='merge'
+    )
+}}
+
 with source as (
 
     select * from {{ source('raw', 'raw_tfl_arrivals') }}
+
+    -- On incremental runs only pull rows newer than the latest we already hold.
+    -- The MERGE on unique_key='prediction_id' then upserts so each prediction
+    -- always reflects its most recent snapshot.
+    {% if is_incremental() %}
+    where ingestion_timestamp > (select max(ingestion_timestamp) from {{ this }})
+    {% endif %}
 
 ),
 
@@ -34,9 +49,8 @@ renamed as (
 
 ),
 
--- De-duplicate: keep only the most recent ingestion record for each
--- prediction_id. The same prediction appears in every run until the train
--- arrives, so without this each prediction would have many duplicate rows.
+-- De-duplicate within the incoming batch: if two ingestion runs both landed
+-- after our last max(ingestion_timestamp), keep the newer one per prediction.
 deduped as (
 
     select

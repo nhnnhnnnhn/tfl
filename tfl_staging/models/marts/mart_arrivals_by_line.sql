@@ -1,3 +1,11 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key=['line_id', 'load_date', 'hour_of_day'],
+        incremental_strategy='merge'
+    )
+}}
+
 -- mart_arrivals_by_line.sql
 -- Wait-time statistics aggregated per line per day per hour.
 -- Grain: (line_id, load_date, hour_of_day)
@@ -7,6 +15,10 @@
 with arrivals as (
 
     select * from {{ ref('stg_tfl_arrivals') }}
+
+    {% if is_incremental() %}
+    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
+    {% endif %}
 
 ),
 

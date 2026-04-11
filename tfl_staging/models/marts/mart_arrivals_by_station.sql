@@ -1,6 +1,18 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key=['naptan_id', 'load_date', 'hour_of_day'],
+        incremental_strategy='merge'
+    )
+}}
+
 with arrivals as (
 
     select * from {{ ref('stg_tfl_arrivals') }}
+
+    {% if is_incremental() %}
+    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
+    {% endif %}
 
 ),
 
