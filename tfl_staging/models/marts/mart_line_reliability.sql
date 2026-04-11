@@ -3,10 +3,30 @@
 -- Grain: (line_id, load_date)
 -- Powers: Dashboard 2 → Delay count by day, Reliability score
 --         Dashboard 3 → Worst performing lines
+--
+-- Note: MIN_BY is avoided because Snowflake rejects its internal ORDER BY
+-- when the column comes from a CTE. Instead, worst_status uses QUALIFY +
+-- ROW_NUMBER() which is the idiomatic Snowflake pattern.
 
 with disruptions as (
 
     select * from {{ ref('stg_tfl_line_status') }}
+
+),
+
+-- Pick the single worst-status row per (line, day) using QUALIFY so we can
+-- surface a human-readable description without MIN_BY.
+worst_status as (
+
+    select
+        line_id,
+        load_date,
+        status_severity_description  as worst_status_description
+    from disruptions
+    qualify row_number() over (
+        partition by line_id, load_date
+        order by status_severity asc          -- lowest severity = worst service
+    ) = 1
 
 ),
 
@@ -20,10 +40,8 @@ daily_per_line as (
 
         count(*)                                                as total_snapshots,
 
-        -- Count snapshots where disruption was active
         sum(case when status_severity < 10 then 1 else 0 end)  as disrupted_snapshots,
 
-        -- Count snapshots with severe disruption (severity <= 5)
         sum(case when status_severity <= 5 then 1 else 0 end)  as severe_snapshots,
 
         -- Reliability score: % of snapshots showing Good Service (0–100)
@@ -33,22 +51,33 @@ daily_per_line as (
             / nullif(count(*), 0)
         , 1)                                                    as reliability_score,
 
-        -- Worst severity seen that day (lower = worse)
         min(status_severity)                                    as worst_severity,
 
-        -- Human-readable worst status
-        min_by(status_severity_description, status_severity)    as worst_status_description,
-
-        -- Concatenated disruption reasons (first 3 only for readability)
+        -- LISTAGG with DISTINCT does not allow WITHIN GROUP (ORDER BY) in Snowflake
         listagg(
             distinct case when status_severity < 10 then reason else null end,
             ' | '
-        ) within group (order by status_severity)               as disruption_reasons
+        )                                                       as disruption_reasons
 
     from disruptions
     group by line_id, line_name, mode_name, load_date
 
 )
 
-select * from daily_per_line
-order by load_date desc, reliability_score asc
+select
+    p.line_id,
+    p.line_name,
+    p.mode_name,
+    p.load_date,
+    p.total_snapshots,
+    p.disrupted_snapshots,
+    p.severe_snapshots,
+    p.reliability_score,
+    p.worst_severity,
+    ws.worst_status_description,
+    p.disruption_reasons
+from daily_per_line  p
+left join worst_status ws
+    on  p.line_id   = ws.line_id
+    and p.load_date = ws.load_date
+order by p.load_date desc, p.reliability_score asc
