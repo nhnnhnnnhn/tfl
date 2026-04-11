@@ -133,3 +133,24 @@ models:
         description: "Lowest severity code seen that day (lower = worse)"
       - name: disruption_reasons
         description: "Pipe-separated disruption reason texts for the day"
+
+  - name: mart_station_disruption
+    description: >
+      One row per station — aggregates current line disruption status up to
+      station grain for the Power BI map visual.
+      Grain: naptan_id (unique).
+      Solves the many-to-many between stations.lines (comma string) and
+      mart_current_line_status by using SPLIT_TO_TABLE then re-aggregating.
+    columns:
+      - name: naptan_id
+        tests: [not_null, unique]
+      - name: worst_disruption_level
+        description: "Good Service / Minor Disruption / Major Disruption — use for map colour"
+      - name: any_line_disrupted
+        description: "True if at least one line at this station is disrupted"
+      - name: line_status_summary
+        description: "Pipe-separated 'line: status' pairs — use as map tooltip"
+      - name: latitude
+        tests: [not_null]
+      - name: longitude
+        tests: [not_null]
