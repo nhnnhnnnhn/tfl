@@ -154,3 +154,28 @@ models:
         tests: [not_null]
       - name: longitude
         tests: [not_null]
+
+  - name: mart_line_consistency
+    description: >
+      Daily service consistency metrics per line.
+      Grain: (line_id, load_date).
+      Measures how evenly-spaced trains are using stddev of wait times —
+      independent of formal disruption status.
+    columns:
+      - name: line_id
+        tests: [not_null]
+      - name: load_date
+        tests: [not_null]
+      - name: consistency_score
+        description: "0–100. Higher = more consistent headways. Formula: 100 × (1 − stddev/avg)."
+        tests: [not_null]
+      - name: bunching_ratio
+        description: "max_wait / avg_wait. > 2 = moderate bunching, > 3 = severe."
+      - name: bunching_level
+        description: "Normal / Moderate / Severe"
+      - name: daily_avg_stddev_mins
+        description: "Average of per-hour stddevs — typical spread within each hour"
+      - name: peak_stddev_mins
+        description: "Average stddev during AM/PM Peak hours only"
+      - name: offpeak_stddev_mins
+        description: "Average stddev during Off-Peak hours only"
