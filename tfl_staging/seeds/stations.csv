@@ -1,0 +1,473 @@
+naptan_id,hub_naptan_code,station_name,stop_type,latitude,longitude,fare_zone,borough,wifi,modes,lines
+940GZZDLABR,,Abbey Road,NaptanMetroStation,51.531926,0.003737,2/3,,no,dlr,DLR
+910GABWDXR,HUBABW,Abbey Wood,NaptanRailStation,51.491284,0.121087,4,,no,elizabeth-line,Elizabeth line
+910GACTNCTL,,Acton Central,NaptanRailStation,51.508716,-0.262971,3,,yes,overground,Mildmay
+910GACTONML,,Acton Main Line,NaptanRailStation,51.51718,-0.266756,3,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLUACT,,Acton Town,NaptanMetroStation,51.503057,-0.280462,3,,yes,tube,"District, Piccadilly"
+940GZZLUALD,,Aldgate,NaptanMetroStation,51.514246,-0.075689,1,,yes,tube,"Circle, Metropolitan"
+940GZZLUADE,,Aldgate East,NaptanMetroStation,51.515037,-0.072384,1,,yes,tube,"District, Hammersmith & City"
+940GZZDLALL,,All Saints,NaptanMetroStation,51.511,-0.013135,2,,no,dlr,DLR
+940GZZLUALP,,Alperton,NaptanMetroStation,51.540627,-0.29961,4,,yes,tube,Piccadilly
+940GZZLUAMS,HUBAMR,Amersham,NaptanMetroStation,51.674126,-0.607714,9,,yes,tube,Metropolitan
+910GANERLEY,,Anerley,NaptanRailStation,51.412153,-0.065886,4,,yes,"national-rail, overground","Southern, Windrush"
+940GZZLUAGL,,Angel,NaptanMetroStation,51.532624,-0.105898,1,,yes,tube,Northern
+940GZZLUACY,,Archway,NaptanMetroStation,51.565478,-0.134819,2+3,,yes,tube,Northern
+940GZZLUASG,,Arnos Grove,NaptanMetroStation,51.616446,-0.133062,4,,yes,tube,Piccadilly
+940GZZLUASL,,Arsenal,NaptanMetroStation,51.558655,-0.107457,2,,yes,tube,Piccadilly
+940GZZLUBST,,Baker Street,NaptanMetroStation,51.522883,-0.15713,1,,yes,tube,"Bakerloo, Circle, Hammersmith & City, Jubilee, Metropolitan"
+940GZZLUBLM,HUBBAL,Balham,NaptanMetroStation,51.443288,-0.152997,3,,yes,tube,Northern
+940GZZDLBNK,HUBBAN,Bank,NaptanMetroStation,51.513233,-0.088515,1,,yes,dlr,DLR
+940GZZLUBNK,HUBBAN,Bank,NaptanMetroStation,51.51225,-0.087792,1,,yes,tube,"Central, Northern, Waterloo & City"
+940GZZLUBBN,,Barbican,NaptanMetroStation,51.520275,-0.097993,1,,yes,tube,"Circle, Hammersmith & City, Metropolitan"
+910GBARKING,HUBBKG,Barking,NaptanRailStation,51.539495,0.080903,4,,yes,"national-rail, overground","Suffragette, c2c"
+940GZZLUBKG,HUBBKG,Barking,NaptanMetroStation,51.539321,0.081053,4,,yes,tube,"District, Hammersmith & City"
+910GBARKRIV,,Barking Riverside,NaptanRailStation,51.51953,0.11596,4,,no,overground,Suffragette
+940GZZLUBKE,,Barkingside,NaptanMetroStation,51.585689,0.088585,4,,yes,tube,Central
+940GZZLUBSC,,Barons Court,NaptanMetroStation,51.490311,-0.213427,2,,yes,tube,"District, Piccadilly"
+940GZZBPSUST,,Battersea Power Station,NaptanMetroStation,51.479932,-0.142142,1,,,tube,Northern
+940GZZLUBWT,,Bayswater,NaptanMetroStation,51.512284,-0.187938,1,,yes,tube,"Circle, District"
+940GZZDLBEC,,Beckton,NaptanMetroStation,51.514362,0.061453,3,,no,dlr,DLR
+940GZZDLBPK,,Beckton Park,NaptanMetroStation,51.508793,0.054932,3,,no,dlr,DLR
+940GZZLUBEC,,Becontree,NaptanMetroStation,51.540331,0.127016,5,,yes,tube,District
+940GZZLUBZP,,Belsize Park,NaptanMetroStation,51.550529,-0.164783,2,,yes,tube,Northern
+940GZZLUBMY,,Bermondsey,NaptanMetroStation,51.49775,-0.063993,2,,yes,tube,Jubilee
+910GBTHNLGR,,Bethnal Green,NaptanRailStation,51.523917,-0.059568,2,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUBLG,,Bethnal Green,NaptanMetroStation,51.527222,-0.055506,2,,yes,tube,Central
+940GZZLUBKF,HUBBFR,Blackfriars,NaptanMetroStation,51.511581,-0.103659,1,,yes,tube,"Circle, District"
+910GBLCHSRD,HUBBHO,Blackhorse Road,NaptanRailStation,51.586605,-0.041236,3,,yes,overground,Suffragette
+940GZZLUBLR,HUBBHO,Blackhorse Road,NaptanMetroStation,51.586919,-0.04115,3,,yes,tube,Victoria
+940GZZDLBLA,,Blackwall,NaptanMetroStation,51.507991,-0.006969,2,,no,dlr,DLR
+910GBONDST,HUBBDS,Bond Street,NaptanRailStation,51.51369,-0.149517,1,,no,elizabeth-line,Elizabeth line
+940GZZLUBND,HUBBDS,Bond Street,NaptanMetroStation,51.514304,-0.149723,1,,no,tube,"Central, Jubilee"
+940GZZLUBOR,,Borough,NaptanMetroStation,51.501199,-0.09337,1,,yes,tube,Northern
+940GZZLUBOS,,Boston Manor,NaptanMetroStation,51.495635,-0.324939,4,,yes,tube,Piccadilly
+940GZZLUBDS,,Bounds Green,NaptanMetroStation,51.607034,-0.124235,3+4,,yes,tube,Piccadilly
+940GZZDLBOW,,Bow Church,NaptanMetroStation,51.527858,-0.020936,2,,no,dlr,DLR
+940GZZLUBWR,,Bow Road,NaptanMetroStation,51.52694,-0.025128,2,,no,tube,"District, Hammersmith & City"
+940GZZLUBTX,,Brent Cross,NaptanMetroStation,51.57665,-0.213622,3,,yes,tube,Northern
+910GBRTWOOD,,Brentwood,NaptanRailStation,51.613605,0.299586,9,,yes,elizabeth-line,Elizabeth line
+940GZZLUBXN,HUBBRX,Brixton,NaptanMetroStation,51.462618,-0.114888,2,,yes,tube,Victoria
+910GBROCKLY,,Brockley,NaptanRailStation,51.464649,-0.037537,2,,yes,"national-rail, overground","Southern, Windrush"
+940GZZLUBBB,,Bromley-by-Bow,NaptanMetroStation,51.524839,-0.011538,2/3,,yes,tube,"District, Hammersmith & City"
+910GBRBY,,Brondesbury,NaptanRailStation,51.545166,-0.202309,2,,yes,overground,Mildmay
+910GBRBYPK,,Brondesbury Park,NaptanRailStation,51.540699,-0.210128,2,,no,overground,Mildmay
+910GBRUCGRV,,Bruce Grove,NaptanRailStation,51.593959,-0.069867,3,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUBKH,,Buckhurst Hill,NaptanMetroStation,51.626605,0.046757,5,,yes,"bus, tube","167, 677, Central, W14"
+910GBNHAM,,Burnham (Berks),NaptanRailStation,51.523506,-0.646374,,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLUBTK,,Burnt Oak,NaptanMetroStation,51.602774,-0.264048,4,,yes,tube,Northern
+910GBHILLPK,,Bush Hill Park,NaptanRailStation,51.641519,-0.069221,5,,yes,"bus, overground","377, Weaver"
+910GBUSHEY,HUBBSH,Bushey,NaptanRailStation,51.645582,-0.384749,,,,"national-rail, overground",West Midlands Trains
+910GBUSHYDC,HUBBSH,Bushey,NaptanRailStation,51.645894,-0.385229,8,,yes,overground,Lioness
+940GZZLUCAR,,Caledonian Road,NaptanMetroStation,51.548519,-0.118493,2,,yes,tube,Piccadilly
+910GCLDNNRB,,Caledonian Road & Barnsbury,NaptanRailStation,51.543041,-0.116729,2,,no,overground,Mildmay
+910GCAMHTH,,Cambridge Heath,NaptanRailStation,51.531973,-0.057279,2,,no,"national-rail, overground","Greater Anglia, Weaver"
+910GCMDNRD,,Camden Road,NaptanRailStation,51.541791,-0.138701,2,,yes,overground,Mildmay
+940GZZLUCTN,,Camden Town,NaptanMetroStation,51.539292,-0.14274,2,,yes,tube,Northern
+910GCNDAW,HUBZCW,Canada Water,NaptanRailStation,51.49799,-0.04972,2,,yes,overground,Windrush
+940GZZLUCWR,HUBZCW,Canada Water,NaptanMetroStation,51.497931,-0.049405,2,,yes,tube,Jubilee
+910GCANWHRF,HUBCAW,Canary Wharf,NaptanRailStation,51.506321,-0.018815,2,,yes,elizabeth-line,Elizabeth line
+940GZZDLCAN,HUBCAW,Canary Wharf,NaptanMetroStation,51.504838,-0.020997,2,,no,dlr,DLR
+940GZZLUCYF,HUBCAW,Canary Wharf,NaptanMetroStation,51.503488,-0.018246,2,,yes,tube,Jubilee
+940GZZDLCGT,HUBCAN,Canning Town,NaptanMetroStation,51.514127,0.008101,2/3,,yes,dlr,DLR
+940GZZLUCGT,HUBCAN,Canning Town,NaptanMetroStation,51.513584,0.008322,2/3,,yes,tube,Jubilee
+940GZZLUCST,HUBCST,Cannon Street,NaptanMetroStation,51.51151,-0.090432,1,,yes,tube,"Circle, District"
+910GCNNB,,Canonbury,NaptanRailStation,51.548732,-0.092191,2,,,"bus, overground","236, Mildmay, Windrush"
+940GZZLUCPK,,Canons Park,NaptanMetroStation,51.607701,-0.294693,5,,yes,tube,Jubilee
+910GCRPNDPK,,Carpenders Park,NaptanRailStation,51.628351,-0.385939,7,,yes,overground,Lioness
+910GCHDWLHT,,Chadwell Heath,NaptanRailStation,51.568039,0.128958,5,,no,elizabeth-line,Elizabeth line
+940GZZLUCAL,HUBCFO,Chalfont & Latimer,NaptanMetroStation,51.667985,-0.560689,8,,yes,tube,Metropolitan
+940GZZLUCFM,,Chalk Farm,NaptanMetroStation,51.544118,-0.153388,2,,yes,tube,Northern
+940GZZLUCHL,,Chancery Lane,NaptanMetroStation,51.518247,-0.111583,1,,yes,tube,Central
+940GZZLUCHX,HUBCHX,Charing Cross,NaptanMetroStation,51.50741,-0.127277,1,,yes,tube,"Bakerloo, Northern"
+940GZZLUCSM,,Chesham,NaptanMetroStation,51.705208,-0.611247,9,,yes,tube,Metropolitan
+910GCHESHNT,,Cheshunt,NaptanRailStation,51.702876,-0.02396,8,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUCWL,,Chigwell,NaptanMetroStation,51.617916,0.075041,4,,yes,"bus, tube","167, 667, 677, Central"
+910GCHINGFD,,Chingford,NaptanRailStation,51.633087,0.009897,5,,yes,overground,Weaver
+940GZZLUCWP,,Chiswick Park,NaptanMetroStation,51.494627,-0.267972,3,,yes,tube,District
+940GZZLUCYD,HUBCLW,Chorleywood,NaptanMetroStation,51.654358,-0.518461,7,,yes,tube,Metropolitan
+940GZZLUCPC,,Clapham Common,NaptanMetroStation,51.461742,-0.138317,2,,yes,tube,Northern
+910GCLPHHS,,Clapham High Street,NaptanRailStation,51.465481,-0.132522,2,,no,overground,Windrush
+910GCLPHMJ1,HUBCLJ,Clapham Junction,NaptanRailStation,51.464187,-0.170221,,,yes,overground,"Mildmay, Windrush"
+910GCLPHMJC,HUBCLJ,Clapham Junction,NaptanRailStation,51.464188,-0.170293,2,,yes,"national-rail, overground","Mildmay, South Western Railway, Southern"
+940GZZLUCPN,,Clapham North,NaptanMetroStation,51.465135,-0.130016,2,,yes,tube,Northern
+940GZZLUCPS,,Clapham South,NaptanMetroStation,51.452654,-0.147582,2+3,,yes,tube,Northern
+910GCLAPTON,,Clapton,NaptanRailStation,51.561644,-0.057025,2+3,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUCKS,,Cockfosters,NaptanMetroStation,51.65152,-0.149171,5,,yes,tube,Piccadilly
+940GZZLUCND,,Colindale,NaptanMetroStation,51.595424,-0.249919,4,,yes,tube,Northern
+940GZZLUCSD,,Colliers Wood,NaptanMetroStation,51.41816,-0.178086,3,,yes,tube,Northern
+940GZZLUCGN,,Covent Garden,NaptanMetroStation,51.513093,-0.124436,1,,yes,tube,Piccadilly
+940GZZDLCLA,,Crossharbour,NaptanMetroStation,51.495728,-0.014606,2,,no,dlr,DLR
+910GCROUCHH,,Crouch Hill,NaptanRailStation,51.571302,-0.117149,3,,no,overground,Suffragette
+940GZZLUCXY,,Croxley,NaptanMetroStation,51.647044,-0.441718,7,,yes,tube,Metropolitan
+910GCRYSTLP,HUBCYP,Crystal Palace,NaptanRailStation,51.418109,-0.07261,3+4,,yes,"national-rail, overground","Southern, Windrush"
+910GCUSTMHS,HUBCUS,Custom House,NaptanRailStation,51.509769,0.02673,3,,no,elizabeth-line,Elizabeth line
+940GZZDLCUS,HUBCUS,Custom House (for ExCel),NaptanMetroStation,51.509716,0.026699,3,,no,dlr,DLR
+940GZZDLCUT,HUBCUT,Cutty Sark (for Maritime Greenwich),NaptanMetroStation,51.481671,-0.01081,2+3,,no,dlr,DLR
+940GZZDLCYP,,Cyprus,NaptanMetroStation,51.508473,0.063925,3,,no,dlr,DLR
+940GZZLUDGE,,Dagenham East,NaptanMetroStation,51.544096,0.166017,5,,yes,tube,District
+940GZZLUDGY,,Dagenham Heathway,NaptanMetroStation,51.541639,0.147527,5,,yes,tube,District
+910GDALS,,Dalston Junction,NaptanRailStation,51.546116,-0.075137,2,,,"bus, overground","149, 242, 243, 277, 488, 67, 76, N242, Windrush"
+910GDALSKLD,,Dalston Kingsland,NaptanRailStation,51.548148,-0.075701,2,,no,overground,Mildmay
+940GZZLUDBN,,Debden,NaptanMetroStation,51.645386,0.083782,6,,yes,tube,Central
+910GDENMRKH,,Denmark Hill,NaptanRailStation,51.468203,-0.089361,2,,no,"national-rail, overground","Southeastern, Thameslink, Windrush"
+940GZZDLDEP,,Deptford Bridge,NaptanMetroStation,51.474215,-0.022438,2+3,,no,dlr,DLR
+940GZZDLDEV,,Devons Road,NaptanMetroStation,51.522667,-0.017615,2,,no,dlr,DLR
+940GZZLUDOH,,Dollis Hill,NaptanMetroStation,51.551955,-0.239068,3,,no,tube,Jubilee
+910GEALINGB,HUBEAL,Ealing Broadway,NaptanRailStation,51.514841,-0.301752,3,,yes,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLUEBY,HUBEAL,Ealing Broadway,NaptanMetroStation,51.515017,-0.301457,3,,yes,tube,"Central, District"
+940GZZLUECM,,Ealing Common,NaptanMetroStation,51.51014,-0.288265,3,,yes,tube,"District, Piccadilly"
+940GZZLUECT,,Earl's Court,NaptanMetroStation,51.492063,-0.193378,1+2,,yes,tube,"District, Piccadilly"
+940GZZLUEAN,,East Acton,NaptanMetroStation,51.516612,-0.247248,2,,yes,tube,Central
+940GZZLUEFY,,East Finchley,NaptanMetroStation,51.587131,-0.165012,3,,yes,tube,Northern
+940GZZLUEHM,,East Ham,NaptanMetroStation,51.538948,0.051186,3+4,,yes,tube,"District, Hammersmith & City"
+940GZZDLEIN,,East India,NaptanMetroStation,51.509359,-0.002326,2/3,,no,"bus, dlr","D3, DLR, N550, SL4"
+940GZZLUEPY,,East Putney,NaptanMetroStation,51.459205,-0.211,2+3,,yes,tube,District
+940GZZLUEAE,,Eastcote,NaptanMetroStation,51.576506,-0.397373,5,,no,tube,"Metropolitan, Piccadilly"
+940GZZLUEGW,,Edgware,NaptanMetroStation,51.613653,-0.274928,5,,yes,tube,Northern
+940GZZLUERB,,Edgware Road (Bakerloo),NaptanMetroStation,51.520299,-0.17015,1,,yes,tube,Bakerloo
+940GZZLUERC,,Edgware Road (Circle Line),NaptanMetroStation,51.519858,-0.167832,1,,yes,tube,"Circle, District, Hammersmith & City"
+910GEDMNGRN,,Edmonton Green,NaptanRailStation,51.624929,-0.061112,4,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUEAC,HUBEPH,Elephant & Castle,NaptanMetroStation,51.494536,-0.100606,1+2,,yes,tube,"Bakerloo, Northern"
+940GZZLUEPK,,Elm Park,NaptanMetroStation,51.549775,0.19864,6,,yes,tube,District
+940GZZDLELV,,Elverson Road,NaptanMetroStation,51.469074,-0.016728,2+3,,no,dlr,DLR
+940GZZLUEMB,,Embankment,NaptanMetroStation,51.507058,-0.122666,1,,yes,tube,"Bakerloo, Circle, District, Northern"
+910GEMRSPKH,,Emerson Park,NaptanRailStation,51.568642,0.220113,6,,no,overground,Liberty
+910GENFLDTN,,Enfield Town,NaptanRailStation,51.652026,-0.079328,5,,yes,overground,Weaver
+940GZZLUEPG,,Epping,NaptanMetroStation,51.69368,0.113767,6,,yes,tube,Central
+940GZZLUEUS,HUBEUS,Euston,NaptanMetroStation,51.528344,-0.1323,1,,yes,tube,"Northern, Victoria"
+940GZZLUESQ,,Euston Square,NaptanMetroStation,51.525604,-0.135829,1,,yes,tube,"Circle, Hammersmith & City, Metropolitan"
+940GZZLUFLP,,Fairlop,NaptanMetroStation,51.595618,0.091004,4,,yes,tube,Central
+910GFRNDXR,HUBZFD,Farringdon,NaptanRailStation,51.520444,-0.105092,1,,no,elizabeth-line,Elizabeth line
+940GZZLUFCN,HUBZFD,Farringdon,NaptanMetroStation,51.520252,-0.104913,1,,no,tube,"Circle, Hammersmith & City, Metropolitan"
+940GZZLUFYC,,Finchley Central,NaptanMetroStation,51.600921,-0.192527,4,,yes,tube,Northern
+940GZZLUFYR,,Finchley Road,NaptanMetroStation,51.546825,-0.179845,2,,no,tube,"Jubilee, Metropolitan"
+910GFNCHLYR,,Finchley Road & Frognal,NaptanRailStation,51.550266,-0.183141,2,,yes,overground,Mildmay
+940GZZLUFPK,HUBFPK,Finsbury Park,NaptanMetroStation,51.564158,-0.106825,2,,yes,tube,"Piccadilly, Victoria"
+910GFRSTGT,,Forest Gate,NaptanRailStation,51.549432,0.024353,3,,no,elizabeth-line,Elizabeth line
+910GFORESTH,,Forest Hill,NaptanRailStation,51.43928,-0.053157,3,,no,"national-rail, overground","Southern, Windrush"
+940GZZLUFBY,,Fulham Broadway,NaptanMetroStation,51.480081,-0.195422,2,,yes,tube,District
+940GZZDLGAL,,Gallions Reach,NaptanMetroStation,51.508941,0.071555,3,,no,dlr,DLR
+940GZZLUGTH,,Gants Hill,NaptanMetroStation,51.576544,0.066185,4,,yes,tube,Central
+910GGIDEAPK,,Gidea Park,NaptanRailStation,51.581904,0.205964,6,,yes,"elizabeth-line, national-rail","Elizabeth line, Greater Anglia"
+940GZZLUGTR,,Gloucester Road,NaptanMetroStation,51.494316,-0.182658,1,,yes,tube,"Circle, District, Piccadilly"
+940GZZLUGGN,,Golders Green,NaptanMetroStation,51.572259,-0.194039,3,,yes,tube,Northern
+940GZZLUGHK,,Goldhawk Road,NaptanMetroStation,51.502005,-0.226715,2,,yes,tube,"Circle, Hammersmith & City"
+940GZZLUGDG,,Goodge Street,NaptanMetroStation,51.520599,-0.134361,1,,yes,tube,Northern
+910GGODMAYS,,Goodmayes,NaptanRailStation,51.565579,0.110807,4,,yes,elizabeth-line,Elizabeth line
+910GGOSPLOK,,Gospel Oak,NaptanRailStation,51.555335,-0.15077,2,,yes,overground,"Mildmay, Suffragette"
+940GZZLUGGH,,Grange Hill,NaptanMetroStation,51.613378,0.092066,4,,yes,"bus, tube","462, Central"
+940GZZLUGPS,,Great Portland Street,NaptanMetroStation,51.52384,-0.144262,1,,yes,tube,"Circle, Hammersmith & City, Metropolitan"
+940GZZLUGPK,,Green Park,NaptanMetroStation,51.506947,-0.142787,1,,yes,tube,"Jubilee, Piccadilly, Victoria"
+940GZZLUGFD,HUBGFD,Greenford,NaptanMetroStation,51.542424,-0.34605,4,,yes,tube,Central
+940GZZDLGRE,HUBGNW,Greenwich,NaptanMetroStation,51.478087,-0.013673,2+3,,no,dlr,DLR
+910GGNRSBRY,HUBGUN,Gunnersbury,NaptanRailStation,51.491678,-0.275286,3,,no,overground,Mildmay
+940GZZLUGBY,HUBGUN,Gunnersbury,NaptanMetroStation,51.491803,-0.275267,3,,no,tube,District
+910GHACKNYC,,Hackney Central,NaptanRailStation,51.547105,-0.056058,2,,yes,overground,Mildmay
+910GHAKNYNM,,Hackney Downs,NaptanRailStation,51.548757,-0.060819,2,,yes,"national-rail, overground","Greater Anglia, Weaver"
+910GHACKNYW,,Hackney Wick,NaptanRailStation,51.54341,-0.02492,2,,no,overground,Mildmay
+910GHAGGERS,,Haggerston,NaptanRailStation,51.538705,-0.075666,2,,,overground,Windrush
+940GZZLUHLT,,Hainault,NaptanMetroStation,51.603659,0.093482,4,,yes,tube,Central
+940GZZLUHSD,HUBHMS,Hammersmith (Dist&Picc Line),NaptanMetroStation,51.4923,-0.22362,2,,yes,tube,"District, Piccadilly"
+940GZZLUHSC,HUBHMS,Hammersmith (H&C Line),NaptanMetroStation,51.49339,-0.22503,2,,no,tube,"Circle, Hammersmith & City"
+940GZZLUHTD,,Hampstead,NaptanMetroStation,51.556239,-0.177464,2+3,,yes,tube,Northern
+910GHMPSTDH,,Hampstead Heath,NaptanRailStation,51.55521,-0.165705,2,,yes,overground,Mildmay
+940GZZLUHGR,,Hanger Lane,NaptanMetroStation,51.530177,-0.292704,3,,no,tube,Central
+910GHANWELL,,Hanwell,NaptanRailStation,51.511835,-0.338583,4,,no,elizabeth-line,Elizabeth line
+910GHARLSDN,HUBHDN,Harlesden,NaptanRailStation,51.536289,-0.257667,3,,yes,overground,Lioness
+940GZZLUHSN,HUBHDN,Harlesden,NaptanMetroStation,51.53631,-0.257883,3,,yes,tube,Bakerloo
+910GHRLDWOD,,Harold Wood,NaptanRailStation,51.592766,0.233129,6,,no,elizabeth-line,Elizabeth line
+910GHRGYGL,,Harringay Green Lanes,NaptanRailStation,51.577182,-0.098144,3,,no,overground,Suffragette
+910GHROW,HUBHRW,Harrow & Wealdstone,NaptanRailStation,51.592169,-0.334571,5,,yes,"national-rail, overground","Lioness, Southern, West Midlands Trains"
+940GZZLUHAW,HUBHRW,Harrow & Wealdstone,NaptanMetroStation,51.592268,-0.335217,5,,yes,tube,Bakerloo
+940GZZLUHOH,HUBHOH,Harrow-on-the-Hill,NaptanMetroStation,51.579195,-0.337225,5,,yes,tube,Metropolitan
+910GHTCHEND,,Hatch End,NaptanRailStation,51.609417,-0.368601,6,,no,overground,Lioness
+940GZZLUHNX,,Hatton Cross,NaptanMetroStation,51.466747,-0.423191,5+6,,yes,tube,Piccadilly
+910GHAYESAH,,Hayes & Harlington,NaptanRailStation,51.503096,-0.420683,5,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+910GHEDSTNL,,Headstone Lane,NaptanRailStation,51.602649,-0.35722,5,,yes,overground,Lioness
+910GHTRWTM4,HUBHX4,Heathrow Terminal 4,NaptanRailStation,51.458268,-0.445463,6,,yes,elizabeth-line,Elizabeth line
+940GZZLUHR4,HUBHX4,Heathrow Terminal 4,NaptanMetroStation,51.458524,-0.445771,6,,yes,tube,Piccadilly
+910GHTRWTM5,HUBHX5,Heathrow Terminal 5,NaptanRailStation,51.470053,-0.490589,6,,no,"elizabeth-line, national-rail","Elizabeth line, Heathrow Express"
+940GZZLUHR5,HUBHX5,Heathrow Terminal 5,NaptanMetroStation,51.470052,-0.49056,6,,no,tube,Piccadilly
+910GHTRWAPT,HUBH13,Heathrow Terminals 2 & 3,NaptanRailStation,51.471987,-0.454788,6,,yes,"elizabeth-line, national-rail","Elizabeth line, Heathrow Express"
+940GZZLUHRC,HUBH13,Heathrow Terminals 2 & 3,NaptanMetroStation,51.471235,-0.452265,6,,yes,tube,Piccadilly
+940GZZLUHCL,,Hendon Central,NaptanMetroStation,51.583301,-0.226424,3+4,,yes,tube,Northern
+940GZZDLHEQ,,Heron Quays,NaptanMetroStation,51.503379,-0.021421,2,,no,dlr,DLR
+940GZZLUHBT,,High Barnet,NaptanMetroStation,51.650541,-0.194298,5,,yes,tube,Northern
+940GZZLUHSK,,High Street Kensington,NaptanMetroStation,51.501055,-0.192792,1,,yes,tube,"Circle, District"
+910GHGHMSPK,,Highams Park,NaptanRailStation,51.60835,-0.000222,4,,yes,overground,Weaver
+910GHGHI,HUBHHY,Highbury & Islington,NaptanRailStation,51.546177,-0.103764,2,,yes,"national-rail, overground","Great Northern, Mildmay, Windrush"
+940GZZLUHAI,HUBHHY,Highbury & Islington,NaptanMetroStation,51.54635,-0.103324,2,,yes,tube,Victoria
+940GZZLUHGT,,Highgate,NaptanMetroStation,51.577532,-0.145857,3,,yes,tube,Northern
+940GZZLUHGD,,Hillingdon,NaptanMetroStation,51.553715,-0.449828,6,,yes,tube,"Metropolitan, Piccadilly"
+940GZZLUHBN,,Holborn,NaptanMetroStation,51.51758,-0.120475,1,,yes,tube,"Central, Piccadilly"
+940GZZLUHPK,,Holland Park,NaptanMetroStation,51.507143,-0.205679,2,,yes,tube,Central
+940GZZLUHWY,,Holloway Road,NaptanMetroStation,51.552697,-0.113244,2,,yes,tube,Piccadilly
+910GHOMRTON,,Homerton,NaptanRailStation,51.547012,-0.04236,2,,yes,overground,Mildmay
+910GHONROPK,,Honor Oak Park,NaptanRailStation,51.449989,-0.045505,3,,yes,"national-rail, overground","Southern, Windrush"
+940GZZLUHCH,,Hornchurch,NaptanMetroStation,51.554093,0.219116,6,,yes,tube,District
+940GZZLUHWC,,Hounslow Central,NaptanMetroStation,51.471295,-0.366578,4,,yes,tube,Piccadilly
+940GZZLUHWE,,Hounslow East,NaptanMetroStation,51.473213,-0.356474,4,,yes,tube,Piccadilly
+940GZZLUHWT,,Hounslow West,NaptanMetroStation,51.473469,-0.386544,5,,yes,tube,Piccadilly
+910GHOXTON,,Hoxton,NaptanRailStation,51.531512,-0.075681,1+2,,,overground,Windrush
+940GZZLUHPC,,Hyde Park Corner,NaptanMetroStation,51.503035,-0.152441,1,,yes,tube,Piccadilly
+940GZZLUICK,,Ickenham,NaptanMetroStation,51.561992,-0.442001,6,,yes,tube,"Metropolitan, Piccadilly"
+910GILFORD,,Ilford,NaptanRailStation,51.559118,0.06968,4,,no,"elizabeth-line, national-rail","Elizabeth line, Greater Anglia"
+910GCSEAH,HUBIMP,Imperial Wharf,NaptanRailStation,51.474949,-0.182823,2,,yes,"national-rail, overground","Mildmay, Southern"
+940GZZDLISL,,Island Gardens,NaptanMetroStation,51.487811,-0.010139,2,,no,dlr,DLR
+910GIVER,,Iver,NaptanRailStation,51.508503,-0.506726,,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLUKNG,,Kennington,NaptanMetroStation,51.488337,-0.105963,1+2,,yes,tube,Northern
+910GKENSLG,HUBKNL,Kensal Green,NaptanRailStation,51.53054,-0.225088,2,,no,overground,Lioness
+940GZZLUKSL,HUBKNL,Kensal Green,NaptanMetroStation,51.530539,-0.225016,2,,no,tube,Bakerloo
+910GKENR,,Kensal Rise,NaptanRailStation,51.534554,-0.219957,2,,yes,overground,Mildmay
+910GKENOLYM,HUBKPA,Kensington (Olympia),NaptanRailStation,51.497899,-0.210364,2,,yes,"national-rail, overground","Mildmay, Southern"
+940GZZLUKOY,HUBKPA,Kensington (Olympia),NaptanMetroStation,51.497624,-0.210015,2,,yes,tube,District
+940GZZLUKSH,HUBKTN,Kentish Town,NaptanMetroStation,51.550312,-0.140733,2,,yes,tube,Northern
+910GKNTSHTW,,Kentish Town West,NaptanRailStation,51.546548,-0.146655,2,,no,overground,Mildmay
+910GKTON,HUBKNT,Kenton,NaptanRailStation,51.581802,-0.316981,4,,yes,overground,Lioness
+940GZZLUKEN,HUBKNT,Kenton,NaptanMetroStation,51.581756,-0.31691,4,,yes,tube,Bakerloo
+910GKEWGRDN,HUBKWG,Kew Gardens,NaptanRailStation,51.477073,-0.285054,3+4,,yes,overground,Mildmay
+940GZZLUKWG,HUBKWG,Kew Gardens,NaptanMetroStation,51.477058,-0.285241,3+4,,yes,tube,District
+940GZZLUKBN,,Kilburn,NaptanMetroStation,51.547183,-0.204248,2,,yes,tube,Jubilee
+910GKLBRNHR,,Kilburn High Road,NaptanRailStation,51.537277,-0.192237,2,,yes,overground,Lioness
+940GZZLUKPK,,Kilburn Park,NaptanMetroStation,51.534979,-0.194232,2,,yes,tube,Bakerloo
+940GZZDLKGV,,King George V,NaptanMetroStation,51.502003,0.062624,3,,no,dlr,DLR
+940GZZLUKSX,HUBKGX,King's Cross St. Pancras,NaptanMetroStation,51.530663,-0.123194,1,,yes,tube,"Circle, Hammersmith & City, Metropolitan, Northern, Piccadilly, Victoria"
+940GZZLUKBY,,Kingsbury,NaptanMetroStation,51.584845,-0.27879,4,,yes,tube,Jubilee
+940GZZLUKNB,,Knightsbridge,NaptanMetroStation,51.501669,-0.160508,1,,yes,"bus, tube","137, 19, 22, 452, C1, N137, N19, N22, Piccadilly"
+940GZZLULAD,,Ladbroke Grove,NaptanMetroStation,51.517449,-0.210391,2,,yes,tube,"Circle, Hammersmith & City"
+940GZZLULBN,,Lambeth North,NaptanMetroStation,51.498808,-0.112315,1,,yes,tube,Bakerloo
+940GZZLULGT,,Lancaster Gate,NaptanMetroStation,51.511723,-0.175494,1,,yes,tube,Central
+940GZZDLLDP,,Langdon Park,NaptanMetroStation,51.515172,-0.01415,2,,no,dlr,DLR
+910GLANGLEY,,Langley (Berks),NaptanRailStation,51.508062,-0.541756,,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLULRD,,Latimer Road,NaptanMetroStation,51.513389,-0.217799,2,,yes,tube,"Circle, Hammersmith & City"
+940GZZLULSQ,,Leicester Square,NaptanMetroStation,51.511386,-0.128426,1,,yes,tube,"Northern, Piccadilly"
+940GZZDLLEW,HUBLEW,Lewisham,NaptanMetroStation,51.464665,-0.012874,2+3,,no,dlr,DLR
+940GZZLULYN,,Leyton,NaptanMetroStation,51.556589,-0.005523,3,,yes,tube,Central
+910GLEYTNMR,,Leyton Midland Road,NaptanRailStation,51.569725,-0.008051,3,,yes,overground,Suffragette
+940GZZLULYS,,Leytonstone,NaptanMetroStation,51.568324,0.008194,3+4,,yes,tube,Central
+910GLYTNSHR,,Leytonstone High Road,NaptanRailStation,51.563554,0.008416,3,,no,overground,Suffragette
+940GZZDLLIM,HUBLHS,Limehouse,NaptanMetroStation,51.512393,-0.039809,2,,no,dlr,DLR
+910GLIVSTLL,HUBLST,Liverpool Street,NaptanRailStation,51.517722,-0.082043,1,,yes,elizabeth-line,Elizabeth line
+940GZZLULVT,HUBLST,Liverpool Street,NaptanMetroStation,51.517372,-0.083182,1,,yes,tube,"Central, Circle, Hammersmith & City, Metropolitan"
+940GZZLULNB,HUBLBG,London Bridge,NaptanMetroStation,51.505721,-0.088873,1,,yes,tube,"Jubilee, Northern"
+940GZZDLLCA,HUBLCY,London City Airport,NaptanMetroStation,51.503416,0.048739,3,,no,dlr,DLR
+910GEUSTON,HUBEUS,London Euston,NaptanRailStation,51.528136,-0.133924,1,,yes,"national-rail, overground","Avanti West Coast, Lioness, West Midlands Trains"
+910GLONFLDS,,London Fields,NaptanRailStation,51.541153,-0.057753,2,,yes,"national-rail, overground","Greater Anglia, Weaver"
+910GLIVST,HUBLST,London Liverpool Street,NaptanRailStation,51.517991,-0.081426,1,,yes,"elizabeth-line, national-rail, overground","Elizabeth line, Greater Anglia, Weaver, c2c"
+910GPADTON,HUBPAD,London Paddington,NaptanRailStation,51.515996,-0.176174,1,,yes,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway, Heathrow Express"
+940GZZLULGN,,Loughton,NaptanMetroStation,51.641443,0.055476,6,,yes,"bus, tube","167, 20, 397, 677, Central, W14"
+940GZZLUMVL,,Maida Vale,NaptanMetroStation,51.529777,-0.185758,2,,yes,tube,Bakerloo
+910GMDNHEAD,,Maidenhead,NaptanRailStation,51.518669,-0.72266,,,yes,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLUMRH,,Manor House,NaptanMetroStation,51.570738,-0.096118,2+3,,yes,tube,Piccadilly
+910GMANRPK,,Manor Park,NaptanRailStation,51.552477,0.046342,3+4,,yes,elizabeth-line,Elizabeth line
+940GZZLUMSH,,Mansion House,NaptanMetroStation,51.512117,-0.094009,1,,yes,tube,"Circle, District"
+940GZZLUMBA,,Marble Arch,NaptanMetroStation,51.513424,-0.158953,1,,yes,tube,Central
+910GMRYLAND,,Maryland,NaptanRailStation,51.546081,0.005815,3,,yes,elizabeth-line,Elizabeth line
+940GZZLUMYB,HUBMYB,Marylebone,NaptanMetroStation,51.522322,-0.163207,1,,yes,tube,Bakerloo
+940GZZLUMED,,Mile End,NaptanMetroStation,51.525122,-0.03364,2,,yes,tube,"Central, District, Hammersmith & City"
+940GZZLUMHL,,Mill Hill East,NaptanMetroStation,51.608229,-0.209986,4,,yes,tube,Northern
+940GZZLUMMT,,Monument,NaptanMetroStation,51.5107,-0.085969,1,,yes,tube,"Circle, District"
+940GZZLUMPK,,Moor Park,NaptanMetroStation,51.629845,-0.432454,6+7,,yes,tube,Metropolitan
+940GZZLUMGT,HUBZMG,Moorgate,NaptanMetroStation,51.518176,-0.088322,1,,no,tube,"Circle, Hammersmith & City, Metropolitan, Northern"
+940GZZLUMDN,,Morden,NaptanMetroStation,51.402142,-0.194839,4,,yes,tube,Northern
+940GZZLUMTC,,Mornington Crescent,NaptanMetroStation,51.534679,-0.138789,2,,yes,tube,Northern
+940GZZDLMUD,,Mudchute,NaptanMetroStation,51.490704,-0.014738,2,,no,dlr,DLR
+940GZZLUNDN,,Neasden,NaptanMetroStation,51.553986,-0.249837,3,,yes,tube,Jubilee
+910GNWCRELL,HUBNWX,New Cross ELL,NaptanRailStation,51.476344,-0.032441,2,,no,"national-rail, overground","Southeastern, Windrush"
+910GNEWXGTE,HUBNXG,New Cross Gate,NaptanRailStation,51.475128,-0.040399,2,,,"national-rail, overground","Southern, Windrush"
+940GZZLUNBP,,Newbury Park,NaptanMetroStation,51.575726,0.090004,4,,yes,tube,Central
+940GZZNEUGST,,Nine Elms,NaptanMetroStation,51.479912,-0.128476,6,,no,tube,Northern
+940GZZLUNAN,,North Acton,NaptanMetroStation,51.523524,-0.259755,2+3,,yes,tube,Central
+940GZZLUNEN,,North Ealing,NaptanMetroStation,51.517505,-0.288868,3,,yes,tube,Piccadilly
+940GZZLUNGW,HUBNGW,North Greenwich,NaptanMetroStation,51.50047,0.004287,2/3,,yes,tube,Jubilee
+940GZZLUNHA,,North Harrow,NaptanMetroStation,51.584872,-0.362408,5,,yes,tube,Metropolitan
+910GNWEMBLY,HUBNWB,North Wembley,NaptanRailStation,51.562596,-0.303984,4,,no,overground,Lioness
+940GZZLUNWY,HUBNWB,North Wembley,NaptanMetroStation,51.562551,-0.304,4,,no,tube,Bakerloo
+940GZZLUNFD,,Northfields,NaptanMetroStation,51.499319,-0.314719,3,,yes,tube,Piccadilly
+940GZZLUNHT,,Northolt,NaptanMetroStation,51.548236,-0.368699,5,,yes,tube,Central
+940GZZLUNKP,,Northwick Park,NaptanMetroStation,51.578481,-0.318056,4,,yes,tube,Metropolitan
+940GZZLUNOW,,Northwood,NaptanMetroStation,51.611053,-0.423829,6,,yes,tube,Metropolitan
+940GZZLUNWH,,Northwood Hills,NaptanMetroStation,51.600572,-0.409464,6,,yes,tube,Metropolitan
+910GNORWDJ,HUBNWD,Norwood Junction,NaptanRailStation,51.397019,-0.075221,4,,yes,"national-rail, overground","Southeastern, Southern, Thameslink, Windrush"
+940GZZLUNHG,,Notting Hill Gate,NaptanMetroStation,51.509128,-0.196104,1+2,,yes,tube,"Central, Circle, District"
+940GZZLUOAK,,Oakwood,NaptanMetroStation,51.647726,-0.132182,5,,yes,tube,Piccadilly
+940GZZLUODS,HUBOLD,Old Street,NaptanMetroStation,51.525864,-0.08777,1,,yes,tube,Northern
+940GZZLUOSY,,Osterley,NaptanMetroStation,51.481274,-0.352224,4,,yes,tube,Piccadilly
+940GZZLUOVL,,Oval,NaptanMetroStation,51.48185,-0.112439,2,,yes,tube,Northern
+940GZZLUOXC,,Oxford Circus,NaptanMetroStation,51.515224,-0.141903,1,,yes,tube,"Bakerloo, Central, Victoria"
+910GPADTLL,HUBPAD,Paddington,NaptanRailStation,51.516449,-0.177107,1,,yes,elizabeth-line,Elizabeth line
+940GZZLUPAC,HUBPAD,Paddington,NaptanMetroStation,51.516581,-0.175689,1,,yes,tube,"Bakerloo, Circle, District"
+940GZZLUPAH,HUBPAD,Paddington (H&C Line)-Underground,NaptanMetroStation,51.518187,-0.178306,1,,,tube,"Circle, Hammersmith & City"
+940GZZLUPKR,,Park Royal,NaptanMetroStation,51.527123,-0.284341,3,,yes,tube,Piccadilly
+940GZZLUPSG,,Parsons Green,NaptanMetroStation,51.475277,-0.20117,2,,yes,tube,District
+910GPCKHMRY,,Peckham Rye,NaptanRailStation,51.470034,-0.069414,2,,no,"national-rail, overground","Southeastern, Southern, Thameslink, Windrush"
+910GPENEW,,Penge West,NaptanRailStation,51.417555,-0.06084,4,,yes,"national-rail, overground","Southern, Windrush"
+940GZZLUPVL,,Perivale,NaptanMetroStation,51.536717,-0.323446,4,,yes,tube,Central
+940GZZLUPCC,,Piccadilly Circus,NaptanMetroStation,51.51005,-0.133798,1,,yes,tube,"Bakerloo, Piccadilly"
+940GZZLUPCO,,Pimlico,NaptanMetroStation,51.489097,-0.133761,1,,yes,tube,Victoria
+940GZZLUPNR,,Pinner,NaptanMetroStation,51.592901,-0.381161,5,,yes,tube,Metropolitan
+940GZZLUPLW,,Plaistow,NaptanMetroStation,51.531341,0.017451,3,,yes,tube,"District, Hammersmith & City"
+940GZZDLPDK,,Pontoon Dock,NaptanMetroStation,51.502212,0.032115,3,,no,"bus, dlr","129, 241, 330, DLR"
+940GZZDLPOP,,Poplar,NaptanMetroStation,51.507744,-0.017384,2,,no,dlr,DLR
+940GZZLUPRD,,Preston Road,NaptanMetroStation,51.571972,-0.295107,4,,yes,tube,Metropolitan
+940GZZDLPRE,,Prince Regent,NaptanMetroStation,51.509263,0.034158,3,,no,dlr,DLR
+940GZZDLPUD,,Pudding Mill Lane,NaptanMetroStation,51.534302,-0.012755,2/3,,no,dlr,DLR
+940GZZLUPYB,,Putney Bridge,NaptanMetroStation,51.468262,-0.208731,2,,no,tube,District
+940GZZLUQPS,HUBQPW,Queen's Park,NaptanMetroStation,51.534158,-0.204574,2,,yes,tube,Bakerloo
+910GQPRK,HUBQPW,Queens Park,NaptanRailStation,51.533966,-0.204985,2,,yes,overground,Lioness
+910GPCKHMQD,,Queens Road Peckham,NaptanRailStation,51.473566,-0.057313,2,,no,"national-rail, overground","Southern, Windrush"
+940GZZLUQBY,,Queensbury,NaptanMetroStation,51.594188,-0.286219,4,,yes,tube,Jubilee
+940GZZLUQWY,,Queensway,NaptanMetroStation,51.510312,-0.187152,1,,yes,tube,Central
+940GZZLURVP,,Ravenscourt Park,NaptanMetroStation,51.494122,-0.235881,2,,yes,tube,District
+940GZZLURYL,,Rayners Lane,NaptanMetroStation,51.575147,-0.371127,5,,yes,tube,"Metropolitan, Piccadilly"
+910GRDNGSTN,,Reading,NaptanRailStation,51.458786,-0.971863,,,yes,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway, South Western Railway"
+910GRCTRYRD,,Rectory Road,NaptanRailStation,51.558502,-0.068267,2,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLURBG,,Redbridge,NaptanMetroStation,51.576243,0.04536,4,,yes,tube,Central
+940GZZLURGP,,Regent's Park,NaptanMetroStation,51.523344,-0.146444,1,,yes,tube,Bakerloo
+910GRICHMND,HUBRMD,Richmond,NaptanRailStation,51.463061,-0.301558,4,,yes,"national-rail, overground","Mildmay, South Western Railway"
+940GZZLURMD,HUBRMD,Richmond,NaptanMetroStation,51.463237,-0.301336,4,,yes,tube,District
+940GZZLURKW,HUBRIC,Rickmansworth,NaptanMetroStation,51.640207,-0.473703,7,,yes,tube,Metropolitan
+940GZZLURVY,,Roding Valley,NaptanMetroStation,51.617199,0.043647,4,,yes,tube,Central
+910GROMFORD,,Romford,NaptanRailStation,51.574829,0.183237,6,,yes,"elizabeth-line, national-rail, overground","Elizabeth line, Greater Anglia, Liberty"
+910GRTHERHI,,Rotherhithe,NaptanRailStation,51.500817,-0.052048,2,,,overground,Windrush
+940GZZDLRAL,,Royal Albert,NaptanMetroStation,51.508357,0.045935,3,,no,dlr,DLR
+940GZZLURYO,,Royal Oak,NaptanMetroStation,51.519113,-0.188748,2,,yes,tube,"Circle, Hammersmith & City"
+940GZZDLRVC,HUBRVC,Royal Victoria,NaptanMetroStation,51.509336,0.018497,3,,no,dlr,DLR
+940GZZLURSP,,Ruislip,NaptanMetroStation,51.571354,-0.421898,6,,yes,tube,"Metropolitan, Piccadilly"
+940GZZLURSG,,Ruislip Gardens,NaptanMetroStation,51.560736,-0.41071,5,,no,tube,Central
+940GZZLURSM,,Ruislip Manor,NaptanMetroStation,51.573202,-0.412973,6,,yes,tube,"Metropolitan, Piccadilly"
+940GZZLURSQ,,Russell Square,NaptanMetroStation,51.523073,-0.124285,1,,yes,tube,Piccadilly
+910GSVNKNGS,,Seven Kings,NaptanRailStation,51.564026,0.0971,4,,yes,"elizabeth-line, national-rail","Elizabeth line, Greater Anglia"
+910GSEVNSIS,HUBSVS,Seven Sisters,NaptanRailStation,51.582268,-0.07527,3,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUSVS,HUBSVS,Seven Sisters,NaptanMetroStation,51.58333,-0.072584,3,,yes,tube,Victoria
+940GZZDLSHA,HUBSDE,Shadwell,NaptanMetroStation,51.511693,-0.056643,2,,yes,dlr,DLR
+910GSHADWEL,HUBSDE,Shadwell,NaptanRailStation,51.511284,-0.056934,2,,,overground,Windrush
+910GSHENFLD,,Shenfield,NaptanRailStation,51.630877,0.329851,,,yes,"elizabeth-line, national-rail","Elizabeth line, Greater Anglia"
+940GZZLUSBC,HUBSPB,Shepherd's Bush (Central),NaptanMetroStation,51.504376,-0.218813,2,,yes,tube,Central
+940GZZLUSBM,,Shepherd's Bush Market,NaptanMetroStation,51.505579,-0.226375,2,,yes,tube,"Circle, Hammersmith & City"
+910GSHPDSB,HUBSPB,Shepherds Bush,NaptanRailStation,51.505285,-0.217654,2,,no,"national-rail, overground","Mildmay, Southern"
+910GSHRDHST,,Shoreditch High Street,NaptanRailStation,51.523375,-0.075246,1,,,overground,Windrush
+910GSIVRST,,Silver Street,NaptanRailStation,51.614688,-0.06724,4,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUSSQ,,Sloane Square,NaptanMetroStation,51.49227,-0.156377,1,,yes,tube,"Circle, District"
+910GSLOUGH,,Slough,NaptanRailStation,51.51188,-0.59151,,,yes,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLUSNB,,Snaresbrook,NaptanMetroStation,51.580678,0.02144,4,,yes,tube,Central
+910GSACTON,,South Acton,NaptanRailStation,51.499695,-0.270157,3,,yes,overground,Mildmay
+940GZZLUSEA,,South Ealing,NaptanMetroStation,51.501003,-0.307424,3,,yes,tube,Piccadilly
+910GSHMPSTD,,South Hampstead,NaptanRailStation,51.541432,-0.178878,2,,no,overground,Lioness
+940GZZLUSHH,,South Harrow,NaptanMetroStation,51.564888,-0.352492,5,,yes,tube,Piccadilly
+940GZZLUSKS,,South Kensington,NaptanMetroStation,51.494094,-0.174138,1,,yes,tube,"Circle, District, Piccadilly"
+910GSKENTON,HUBSOK,South Kenton,NaptanRailStation,51.570214,-0.308462,4,,yes,overground,Lioness
+940GZZLUSKT,HUBSOK,South Kenton,NaptanMetroStation,51.570232,-0.308433,4,,yes,tube,Bakerloo
+940GZZDLSOQ,,South Quay,NaptanMetroStation,51.50005,-0.015975,2,,no,dlr,DLR
+940GZZLUSRP,HUBSRU,South Ruislip,NaptanMetroStation,51.556853,-0.398915,5,,yes,tube,Central
+910GSTOTNHM,,South Tottenham,NaptanRailStation,51.580372,-0.072103,3,,no,overground,Suffragette
+940GZZLUSWN,,South Wimbledon,NaptanMetroStation,51.415309,-0.192005,3+4,,yes,tube,Northern
+940GZZLUSWF,,South Woodford,NaptanMetroStation,51.591907,0.027338,4,,yes,tube,Central
+910GSTHALL,,Southall,NaptanRailStation,51.505957,-0.37861,4,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+910GSBURY,,Southbury,NaptanRailStation,51.648705,-0.052437,5,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUSFS,,Southfields,NaptanMetroStation,51.445073,-0.206602,3,,yes,tube,District
+940GZZLUSGT,,Southgate,NaptanMetroStation,51.632315,-0.127816,4,,yes,tube,Piccadilly
+940GZZLUSWK,,Southwark,NaptanMetroStation,51.50427,-0.105331,1,,yes,tube,Jubilee
+910GSTJMSST,,St James Street,NaptanRailStation,51.580981,-0.032918,3,,yes,overground,Weaver
+940GZZLUSJP,,St. James's Park,NaptanMetroStation,51.499544,-0.133608,1,,yes,tube,"Circle, District"
+940GZZLUSJW,,St. John's Wood,NaptanMetroStation,51.534521,-0.173948,2,,yes,tube,Jubilee
+940GZZLUSPU,,St. Paul's,NaptanMetroStation,51.514936,-0.097567,1,,yes,tube,Central
+940GZZLUSFB,,Stamford Brook,NaptanMetroStation,51.494917,-0.245704,2,,yes,tube,District
+910GSTMFDHL,,Stamford Hill,NaptanRailStation,51.574467,-0.076682,3,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUSTM,,Stanmore,NaptanMetroStation,51.619839,-0.303266,5,,yes,tube,Jubilee
+940GZZDLSTL,,Star Lane,NaptanMetroStation,51.520786,0.004156,2/3,,no,"bus, dlr","276, 323, DLR"
+940GZZLUSGN,,Stepney Green,NaptanMetroStation,51.521858,-0.046596,2,,yes,tube,"District, Hammersmith & City"
+940GZZLUSKW,,Stockwell,NaptanMetroStation,51.472184,-0.122644,2,,yes,tube,"Northern, Victoria"
+910GSTKNWNG,,Stoke Newington,NaptanRailStation,51.565233,-0.072887,2,,yes,"national-rail, overground","Greater Anglia, Weaver"
+910GSTNBGPK,HUBSBP,Stonebridge Park,NaptanRailStation,51.544111,-0.275828,3,,yes,overground,Lioness
+940GZZLUSGP,HUBSBP,Stonebridge Park,NaptanMetroStation,51.543959,-0.275892,3,,yes,tube,Bakerloo
+910GSTFD,HUBSRA,Stratford,NaptanRailStation,51.541895,-0.003397,2/3,,yes,"elizabeth-line, national-rail, overground","Elizabeth line, Greater Anglia, Mildmay, c2c"
+940GZZDLSTD,HUBSRA,Stratford,NaptanMetroStation,51.541758,-0.003287,2/3,,yes,dlr,DLR
+940GZZLUSTD,HUBSRA,Stratford,NaptanMetroStation,51.541806,-0.003458,2/3,,yes,tube,"Central, Jubilee"
+940GZZDLSHS,,Stratford High Street,NaptanMetroStation,51.538196,-0.001078,2/3,,no,dlr,DLR
+940GZZDLSIT,,Stratford International,NaptanMetroStation,51.545265,-0.009638,2/3,,no,dlr,DLR
+940GZZLUSUH,,Sudbury Hill,NaptanMetroStation,51.556946,-0.336435,4,,yes,tube,Piccadilly
+940GZZLUSUT,,Sudbury Town,NaptanMetroStation,51.550815,-0.315745,4,,yes,tube,Piccadilly
+910GSURREYQ,,Surrey Quays,NaptanRailStation,51.493196,-0.047519,2,,,overground,Windrush
+940GZZLUSWC,,Swiss Cottage,NaptanMetroStation,51.543681,-0.174894,2,,yes,tube,Jubilee
+910GSYDENHM,HUBSYD,Sydenham,NaptanRailStation,51.427248,-0.054244,3,,no,"national-rail, overground","Southern, Windrush"
+910GTAPLOW,,Taplow,NaptanRailStation,51.523562,-0.68137,,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLUTMP,,Temple,NaptanMetroStation,51.511006,-0.11426,1,,yes,tube,"Circle, District"
+910GTHBLDSG,,Theobalds Grove,NaptanRailStation,51.692457,-0.034831,7,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUTHB,,Theydon Bois,NaptanMetroStation,51.671759,0.103085,6,,yes,tube,Central
+940GZZLUTBC,,Tooting Bec,NaptanMetroStation,51.435678,-0.159736,3,,yes,tube,Northern
+940GZZLUTBY,,Tooting Broadway,NaptanMetroStation,51.42763,-0.168374,3,,yes,tube,Northern
+910GTOTCTRD,HUBTCR,Tottenham Court Road,NaptanRailStation,51.515698,-0.13044,1,,no,elizabeth-line,Elizabeth line
+940GZZLUTCR,HUBTCR,Tottenham Court Road,NaptanMetroStation,51.516426,-0.13041,1,,no,tube,"Central, Northern"
+940GZZLUTMH,HUBTOM,Tottenham Hale,NaptanMetroStation,51.588108,-0.060241,3,,yes,tube,Victoria
+940GZZLUTAW,,Totteridge & Whetstone,NaptanMetroStation,51.630597,-0.17921,4,,yes,tube,Northern
+940GZZDLTWG,HUBTOG,Tower Gateway,NaptanMetroStation,51.510617,-0.074818,1,,no,dlr,DLR
+940GZZLUTWH,,Tower Hill,NaptanMetroStation,51.509971,-0.076546,1,,yes,tube,"Circle, District"
+940GZZLUTFP,,Tufnell Park,NaptanMetroStation,51.556822,-0.138433,2,,yes,tube,Northern
+910GTURKYST,,Turkey Street,NaptanRailStation,51.672628,-0.047217,6,,yes,"national-rail, overground","Greater Anglia, Weaver"
+940GZZLUTNG,,Turnham Green,NaptanMetroStation,51.495148,-0.254555,2+3,,yes,tube,"District, Piccadilly"
+940GZZLUTPN,,Turnpike Lane,NaptanMetroStation,51.590272,-0.102953,3,,yes,tube,Piccadilly
+910GTWYFORD,,Twyford,NaptanRailStation,51.475534,-0.863293,,,yes,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+910GUPMNSTR,HUBUPM,Upminster,NaptanRailStation,51.559018,0.25088,6,,yes,"national-rail, overground","Liberty, c2c"
+940GZZLUUPM,HUBUPM,Upminster,NaptanMetroStation,51.559063,0.250882,6,,yes,tube,District
+940GZZLUUPB,,Upminster Bridge,NaptanMetroStation,51.55856,0.235809,6,,yes,tube,District
+940GZZLUUPY,,Upney,NaptanMetroStation,51.538372,0.10153,4,,yes,tube,District
+910GUPRHLWY,,Upper Holloway,NaptanRailStation,51.563631,-0.129513,2,,no,overground,Suffragette
+940GZZLUUPK,,Upton Park,NaptanMetroStation,51.53534,0.035263,3,,yes,tube,"District, Hammersmith & City"
+940GZZLUUXB,,Uxbridge,NaptanMetroStation,51.546565,-0.477949,6,,yes,tube,"Metropolitan, Piccadilly"
+940GZZLUVXL,HUBVXH,Vauxhall,NaptanMetroStation,51.485743,-0.124204,1+2,,yes,tube,Victoria
+940GZZLUVIC,HUBVIC,Victoria,NaptanMetroStation,51.496359,-0.143102,1,,yes,tube,"Circle, District, Victoria"
+910GWLTWCEN,HUBWHC,Walthamstow Central,NaptanRailStation,51.582919,-0.019815,3,,yes,overground,Weaver
+940GZZLUWWL,HUBWHC,Walthamstow Central,NaptanMetroStation,51.582965,-0.019885,3,,yes,tube,Victoria
+910GWLTHQRD,,Walthamstow Queens Road,NaptanRailStation,51.581503,-0.023846,3,,no,overground,Suffragette
+910GWNDSWRD,,Wandsworth Road,NaptanRailStation,51.470216,-0.13852,2,,no,overground,Windrush
+940GZZLUWSD,,Wanstead,NaptanMetroStation,51.575501,0.028527,4,,yes,tube,Central
+910GWNSTDPK,,Wanstead Park,NaptanRailStation,51.551693,0.026213,3,,no,overground,Suffragette
+910GWAPPING,,Wapping,NaptanRailStation,51.504388,-0.055931,2,,,overground,Windrush
+940GZZLUWRR,,Warren Street,NaptanMetroStation,51.524951,-0.138321,1,,yes,tube,"Northern, Victoria"
+940GZZLUWKA,,Warwick Avenue,NaptanMetroStation,51.523263,-0.183783,2,,yes,tube,Bakerloo
+940GZZLUWLO,HUBWAT,Waterloo,NaptanMetroStation,51.503299,-0.11478,1,,yes,tube,"Bakerloo, Jubilee, Northern, Waterloo & City"
+940GZZLUWAF,,Watford,NaptanMetroStation,51.657446,-0.417377,7,,no,tube,Metropolitan
+910GWATFDHS,,Watford High Street,NaptanRailStation,51.652655,-0.391711,8,,yes,overground,Lioness
+910GWATFDJ,HUBWFJ,Watford Junction,NaptanRailStation,51.663908,-0.395925,,,,"national-rail, overground","Avanti West Coast, Southern, West Midlands Trains"
+910GWATFJDC,HUBWFJ,Watford Junction,NaptanRailStation,51.663529,-0.396517,,,no,overground,Lioness
+910GWMBY,HUBWMB,Wembley Central,NaptanRailStation,51.552325,-0.296433,4,,yes,"national-rail, overground","Lioness, Southern"
+940GZZLUWYC,HUBWMB,Wembley Central,NaptanMetroStation,51.552304,-0.296852,4,,yes,tube,Bakerloo
+940GZZLUWYP,,Wembley Park,NaptanMetroStation,51.563198,-0.279262,4,,yes,tube,"Jubilee, Metropolitan"
+940GZZLUWTA,,West Acton,NaptanMetroStation,51.518001,-0.28098,3,,yes,tube,Central
+910GWBRMPTN,HUBWBP,West Brompton,NaptanRailStation,51.487061,-0.195593,2,,yes,"national-rail, overground","Mildmay, Southern"
+940GZZLUWBN,HUBWBP,West Brompton,NaptanMetroStation,51.487268,-0.195599,2,,yes,tube,District
+910GWCROYDN,HUBWCY,West Croydon,NaptanRailStation,51.378428,-0.102585,5,,yes,"national-rail, overground","Southern, Windrush"
+910GWDRYTON,,West Drayton,NaptanRailStation,51.510055,-0.472234,6,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+910GWEALING,,West Ealing,NaptanRailStation,51.513506,-0.320133,3,,no,"elizabeth-line, national-rail","Elizabeth line, Great Western Railway"
+940GZZLUWFN,,West Finchley,NaptanMetroStation,51.609426,-0.188362,4,,yes,tube,Northern
+940GZZDLWHM,HUBWEH,West Ham,NaptanMetroStation,51.527894,0.004482,2/3,,yes,dlr,DLR
+940GZZLUWHM,HUBWEH,West Ham,NaptanMetroStation,51.528136,0.005055,2/3,,yes,tube,"District, Hammersmith & City, Jubilee"
+910GWHMDSTD,HUBWHD,West Hampstead,NaptanRailStation,51.547468,-0.191185,2,,yes,overground,Mildmay
+940GZZLUWHP,HUBWHD,West Hampstead,NaptanMetroStation,51.546638,-0.191059,2,,yes,tube,Jubilee
+940GZZLUWHW,,West Harrow,NaptanMetroStation,51.57971,-0.3534,5,,yes,tube,Metropolitan
+940GZZDLWIQ,,West India Quay,NaptanMetroStation,51.50703,-0.020311,2,,no,dlr,DLR
+940GZZLUWKN,,West Kensington,NaptanMetroStation,51.490459,-0.206636,2,,yes,tube,District
+940GZZLUWRP,HUBWRU,West Ruislip,NaptanMetroStation,51.569688,-0.437886,6,,yes,tube,Central
+940GZZDLWSV,,West Silvertown,NaptanMetroStation,51.502838,0.02246,3,,no,dlr,DLR
+940GZZLUWSP,,Westbourne Park,NaptanMetroStation,51.52111,-0.201065,2,,yes,tube,"Circle, Hammersmith & City"
+940GZZDLWFE,,Westferry,NaptanMetroStation,51.509431,-0.02675,2,,no,dlr,DLR
+940GZZLUWSM,HUBWSM,Westminster,NaptanMetroStation,51.50132,-0.124861,1,,yes,tube,"Circle, District, Jubilee"
+940GZZLUWCY,,White City,NaptanMetroStation,51.511959,-0.224297,2,,yes,tube,Central
+910GWHHRTLA,,White Hart Lane,NaptanRailStation,51.605037,-0.070914,3,,yes,"national-rail, overground","Greater Anglia, Weaver"
+910GWCHAPXR,HUBZWL,Whitechapel,NaptanRailStation,51.519632,-0.059837,2,,no,elizabeth-line,Elizabeth line
+910GWCHAPEL,HUBZWL,Whitechapel,NaptanRailStation,51.519469,-0.059757,2,,no,overground,Windrush
+940GZZLUWPL,HUBZWL,Whitechapel,NaptanMetroStation,51.519518,-0.059971,2,,no,tube,"District, Hammersmith & City"
+940GZZLUWIG,,Willesden Green,NaptanMetroStation,51.549146,-0.221537,2+3,,yes,tube,"Jubilee, Metropolitan"
+910GWLSDJHL,HUBWIJ,Willesden Junction,NaptanRailStation,51.532497,-0.244548,2+3,,yes,overground,"Lioness, Mildmay"
+940GZZLUWJN,HUBWIJ,Willesden Junction,NaptanMetroStation,51.532259,-0.244283,2+3,,yes,tube,Bakerloo
+940GZZLUWIM,HUBWIM,Wimbledon,NaptanMetroStation,51.421207,-0.206573,3,,yes,tube,District
+940GZZLUWIP,,Wimbledon Park,NaptanMetroStation,51.434573,-0.199719,3,,yes,tube,District
+940GZZLUWOG,,Wood Green,NaptanMetroStation,51.597479,-0.109886,3,,yes,tube,Piccadilly
+940GZZLUWLA,,Wood Lane,NaptanMetroStation,51.509669,-0.22453,2,,yes,tube,"Circle, Hammersmith & City"
+910GWDST,,Wood Street,NaptanRailStation,51.58658,-0.002405,4,,yes,overground,Weaver
+940GZZLUWOF,,Woodford,NaptanMetroStation,51.606899,0.03397,4,,yes,tube,Central
+910GWDGRNPK,,Woodgrange Park,NaptanRailStation,51.549264,0.044423,3+4,,yes,overground,Suffragette
+940GZZLUWOP,,Woodside Park,NaptanMetroStation,51.618014,-0.18542,4,,yes,tube,Northern
+910GWOLWXR,,Woolwich,NaptanRailStation,51.4914,0.07138,4,,yes,"bus, elizabeth-line","122, 161, 177, 180, 244, 291, 301, 380, 422, 469, 53, 54, 672, 96, 99, Elizabeth line, N1, N472, N53, SL11"
+940GZZDLWLA,HUBWWA,Woolwich Arsenal,NaptanMetroStation,51.490009,0.069127,4,,no,dlr,DLR

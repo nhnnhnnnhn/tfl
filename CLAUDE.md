@@ -33,6 +33,7 @@ dbt run            # build staging views + mart tables
 dbt test           # run schema tests (not_null, unique)
 dbt run -s staging # run only staging layer
 dbt run -s marts   # run only marts layer
+dbt run -s mart_line_reliability   # run a single model
 ```
 
 ## Docker (full stack)
@@ -50,7 +51,12 @@ docker compose up -d airflow-webserver airflow-scheduler
 
 # Airflow UI: http://localhost:8080
 # Credentials: admin / value of AIRFLOW_ADMIN_PASSWORD in .env
+
+# Restart scheduler only (picks up DAG/code changes without full rebuild)
+docker compose restart airflow-scheduler
 ```
+
+`src/`, `tfl_staging/`, and `dags/` are bind-mounted read-only — code changes there do **not** require `docker compose build`. A rebuild is only needed when `Dockerfile`, `requirements.txt`, or `scripts/entrypoint.sh` changes.
 
 ## Environment
 
@@ -59,6 +65,8 @@ Copy `.env.example` → `.env` and fill in values. `config.py` calls `load_doten
 Required variables: `TFL_APP_KEY`, `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_SCHEMA`, `SNOWFLAKE_ROLE`.
 
 Docker-only variables: `AIRFLOW_SECRET_KEY` (generate with `python -c "import secrets; print(secrets.token_hex(32))"`), `AIRFLOW_ADMIN_PASSWORD`.
+
+Optional Telegram notifications: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. If unset, notifications are silently skipped — the pipeline still runs.
 
 ## Snowflake setup (one-time)
 
@@ -94,16 +102,26 @@ extractor → transformer → loader     (Python, writes to RAW schema)
 - **`snowflake_loader.py` — `SnowflakeLoader`**: Generic. Detects `dict`/`list` column values and uses `PARSE_JSON(%s)` in `INSERT INTO … SELECT` form (not `VALUES`) to load them into Snowflake VARIANT columns. Runs individual `cursor.execute()` per row (not `executemany`) because Snowflake's multi-row rewrite optimisation is incompatible with `INSERT…SELECT`.
 - **`config.py`**: Frozen dataclasses loaded from env vars. Import-time `load_dotenv()`.
 - **`main.py`**: Wires the three stages. `run_line_status` exits on error; `run_arrivals` continues per-stop so one bad stop doesn't abort the rest.
+- **`notifications.py`**: Telegram callbacks for Airflow (`on_success`, `on_failure`). Both are DAG-level callbacks — `on_failure` fires on any task failure, `on_success` fires when the full DAG run completes. Notification errors are swallowed so they never fail the pipeline.
 
 ### dbt layer (`tfl_staging/`)
 
 - **Sources**: `TFL_DB.RAW` — the two tables written by the ingestion service.
 - **Staging** (`models/staging/`, materialized as views): Light pass-through cleaning. `stg_tfl_arrivals` de-duplicates by `prediction_id` keeping the latest `ingestion_timestamp` via `ROW_NUMBER()`.
-- **Marts** (`models/marts/`, materialized as tables): Aggregated for Power BI. `mart_line_disruptions` adds an `is_disrupted` boolean flag. `mart_arrivals_by_station` aggregates wait-time stats per station per day.
+- **Marts** (`models/marts/`, materialized as tables):
+
+| Model | Grain | Powers |
+|---|---|---|
+| `mart_current_line_status` | line_id (unique) | Current status snapshot per line |
+| `mart_line_disruptions` | line × ingestion run | Historical disruption log |
+| `mart_line_reliability` | line × date | Reliability score, disruption count |
+| `mart_arrivals_by_station` | station × date × hour | Wait times, peak/off-peak by station |
+| `mart_arrivals_by_line` | line × date × hour | Wait times, peak/off-peak by line |
+| `mart_incoming_trains` | prediction (last 30 min) | Real-time next trains board |
 
 ### Orchestration (`dags/`)
 
-Single DAG `tfl_pipeline` runs hourly via Airflow `LocalExecutor`. Task graph:
+Single DAG `tfl_pipeline` runs every 15 minutes via Airflow `LocalExecutor`. Task graph:
 
 ```
 ingest_line_status ──┐
@@ -111,7 +129,7 @@ ingest_line_status ──┐
 ingest_arrivals    ──┘
 ```
 
-`catchup=False`, `max_active_runs=1`, `retries=2`.
+`catchup=False`, `max_active_runs=1`, `retries=2`. DAG-level `on_success_callback` and `on_failure_callback` send Telegram messages. The callbacks are imported from `src/notifications.py` via `sys.path.insert(0, "/opt/airflow/src")`.
 
 ### Docker (`Dockerfile`, `docker-compose.yml`, `scripts/`)
 
@@ -136,3 +154,4 @@ ingest_arrivals    ──┘
 - **TfL auth**: `app_key` query parameter only. `app_id` is no longer used and must not be added.
 - **Table name in `insert_rows`**: Pass unqualified name (e.g. `"raw_tfl_line_status"`); the loader uses the schema from `SnowflakeConfig`. Pass fully-qualified only to target a different schema.
 - **dbt schema split**: Ingestion writes to `RAW` (set by `SNOWFLAKE_SCHEMA` env var). dbt reads from `RAW` and writes to `STAGING` (hardcoded in `scripts/entrypoint.sh` and `~/.dbt/profiles.yml`).
+- **Snowflake SQL constraints in dbt**: Do not use `MIN_BY()` — it fails when the sort column comes from a CTE. Use `QUALIFY ROW_NUMBER() OVER (PARTITION BY … ORDER BY …) = 1` instead. Do not combine `LISTAGG(DISTINCT …)` with `WITHIN GROUP (ORDER BY …)` — Snowflake rejects this combination.
