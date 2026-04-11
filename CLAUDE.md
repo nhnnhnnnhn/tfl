@@ -35,10 +35,14 @@ dbt run -s staging # run only staging layer
 dbt run -s marts   # run only marts layer
 dbt test -s marts  # run only mart tests (used in the transform DAG)
 dbt seed           # load the stations.csv seed into Snowflake
+dbt snapshot       # run all snapshots (snap_tfl_line_status)
 
 # One-time / recovery full-refresh for a specific model
 dbt run --full-refresh -s mart_line_consistency
-```
+
+# Snapshot does NOT support --full-refresh; to rebuild from scratch:
+#   DROP TABLE STAGING.snap_tfl_line_status;  then re-run dbt snapshot
+
 
 ## Docker (full stack)
 
@@ -125,10 +129,11 @@ extractor → transformer → loader     (Python, writes to RAW schema)
 **`tfl_ingest` (every 15 minutes)**
 ```
 ingest_line_status ──┐
-                     ├──► dbt_refresh_staging
-ingest_arrivals    ──┘    (dbt run -s stg_tfl_arrivals stg_tfl_line_status)
+                     ├──► dbt_refresh_staging ──► dbt_snapshot
+ingest_arrivals    ──┘    (stg_tfl_arrivals +      (snap_tfl_line_status)
+                           stg_tfl_line_status)
 ```
-Fetches TfL API into RAW, then incrementally merges both staging tables. The three view-based marts (`mart_current_line_status`, `mart_station_disruption`, `mart_incoming_trains`) refresh automatically since they're views on the staging tables.
+Fetches TfL API into RAW, incrementally merges both staging tables, then runs the SCD Type 2 snapshot. The three view-based marts (`mart_current_line_status`, `mart_station_disruption`, `mart_incoming_trains`) refresh automatically since they're views on the staging tables.
 
 **`tfl_transform` (every hour)**
 ```
@@ -168,6 +173,8 @@ Incrementally rebuilds the five historical mart tables, then runs schema tests s
 | `mart_station_disruption` | naptan_id | **view** | Joins stations seed + current status |
 
 **Seed**: `seeds/stations.csv` — static station reference (naptan_id, name, lat/lon, fare_zone, lines). Run `dbt seed` once after first setup or when the CSV changes.
+
+**Snapshot** (`snapshots/snap_tfl_line_status.sql`): SCD Type 2 history of line status changes. Uses `check` strategy — only creates a new record when `status_severity`, `status_severity_description`, or `reason` actually changes (not on every 15-minute ingest). Multiple concurrent disruptions on the same line are collapsed to the worst (lowest) severity via `QUALIFY`. Output columns: all staging columns + `dbt_valid_from`, `dbt_valid_to` (NULL = currently active), `dbt_scd_id`, `dbt_updated_at`. Run `dbt snapshot` once manually to initialise the table before the DAG takes over.
 
 ### Docker (`Dockerfile`, `docker-compose.yml`, `scripts/`)
 
