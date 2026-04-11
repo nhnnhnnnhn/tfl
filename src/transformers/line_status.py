@@ -63,9 +63,9 @@ def transform_line_status(
                     "mode_name": mode_name,
                     "status_severity": status.get("statusSeverity"),
                     "status_severity_description": status.get("statusSeverityDescription"),
-                    "reason": status.get("reason"),            # null when no disruption
-                    "raw_payload": line,                        # pass dict; loader wraps with PARSE_JSON for VARIANT column
-                    "source_endpoint": f"/Line/Mode/*/Status",
+                    "reason": status.get("reason"),  # null when no disruption
+                    "raw_payload": line,  # dict; loader wraps with PARSE_JSON
+                    "source_endpoint": "/Line/Mode/*/Status",
                     "ingestion_timestamp": ts,
                     "load_date": ts.date(),
                 }

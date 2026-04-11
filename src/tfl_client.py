@@ -50,7 +50,8 @@ class TflClient:
         app_key is always appended; callers only pass domain-specific params.
         """
         merged_params = {"app_key": self._app_key, **(params or {})}
-        logger.debug("GET %s  params=%s", path, {k: v for k, v in merged_params.items() if k != "app_key"})
+        visible = {k: v for k, v in merged_params.items() if k != "app_key"}
+        logger.debug("GET %s  params=%s", path, visible)
 
         response = self._client.get(path, params=merged_params)
 

@@ -61,7 +61,7 @@ def transform_arrivals(
                 "current_location": prediction.get("currentLocation"),
                 "towards": prediction.get("towards"),
                 "expected_arrival": prediction.get("expectedArrival"),
-                "raw_payload": prediction,                  # pass dict; loader wraps with PARSE_JSON for VARIANT column
+                "raw_payload": prediction,  # dict; loader wraps with PARSE_JSON
                 "source_endpoint": f"/StopPoint/{stop_point_id}/Arrivals",
                 "ingestion_timestamp": ts,
                 "load_date": ts.date(),

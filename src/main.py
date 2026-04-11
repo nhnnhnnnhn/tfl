@@ -14,19 +14,19 @@ Add more sub-commands here as you add new extractors — the pattern is always:
 
 import argparse
 import logging
+import os
 import sys
 
 # Ensure src/ is on the path when running as `python src/main.py`
-import os
 sys.path.insert(0, os.path.dirname(__file__))
 
 from config import configure_logging, load_snowflake_config, load_tfl_config
-from tfl_client import TflClient
-from snowflake_loader import SnowflakeLoader
-from extractors.line_status import fetch_line_status
 from extractors.arrivals import fetch_arrivals
-from transformers.line_status import transform_line_status
+from extractors.line_status import fetch_line_status
+from snowflake_loader import SnowflakeLoader
+from tfl_client import TflClient
 from transformers.arrivals import transform_arrivals
+from transformers.line_status import transform_line_status
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +80,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     # arrivals sub-command
-    arr_parser = subparsers.add_parser("arrivals", help="Ingest live arrivals for one or more stops.")
+    arr_parser = subparsers.add_parser(
+        "arrivals", help="Ingest live arrivals for one or more stops."
+    )
     arr_parser.add_argument(
         "--stop",
         dest="stops",
