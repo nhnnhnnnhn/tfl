@@ -1,13 +1,16 @@
 """
-dags/tfl_dag.py — TfL data pipeline orchestrated with Apache Airflow.
+dags/tfl_dag.py — TfL data pipeline, split into two DAGs:
 
-Task graph:
-    ingest_line_status  ──┐
-                          ├──► dbt_run ──► dbt_test
-    ingest_arrivals    ──┘
+  tfl_ingest   — runs every 15 minutes: fetch TfL API → INSERT into RAW tables
+                 + update stg_tfl_arrivals incremental table (cheap merge).
+                 mart_incoming_trains is a view on stg_tfl_arrivals so it stays
+                 fresh automatically after each ingest.
 
-Both ingest tasks run in parallel then fan into dbt_run.
-Schedule: hourly. catchup=False so no back-fill on first deploy.
+  tfl_transform — runs hourly: rebuild the 5 historical mart tables incrementally.
+                  dbt_test runs after so schema tests gate the mart refresh.
+
+Cost rationale: Python INSERTs and the stg merge are near-zero Snowflake credit.
+All expensive CREATE TABLE AS SELECT work happens once per hour, not 4× per hour.
 """
 
 from __future__ import annotations
@@ -39,25 +42,30 @@ _STOP_FLAGS = " ".join(f"--stop {sid}" for sid in ARRIVAL_STOP_IDS)
 
 PROJECT_DIR = "/opt/airflow"
 DBT_PROJECT_DIR = f"{PROJECT_DIR}/tfl_staging"
+DBT_FLAGS = "--profiles-dir $DBT_PROFILES_DIR --log-path /tmp/dbt --target-path /tmp/dbt-target"
 
-default_args = {
+_default_args = {
     "owner": "airflow",
     "retries": 2,
     "retry_delay": timedelta(minutes=3),
 }
 
+# ---------------------------------------------------------------------------
+# DAG 1: ingest — every 15 minutes
+# Fetches TfL API and writes to RAW. Also updates stg_tfl_arrivals so that
+# mart_incoming_trains (a view) always reflects the latest predictions.
+# ---------------------------------------------------------------------------
 with DAG(
-    dag_id="tfl_pipeline",
-    description="Ingest TfL line status and arrivals, then transform with dbt.",
-    schedule="0 * * * *",
+    dag_id="tfl_ingest",
+    description="Fetch TfL API → RAW tables + refresh stg_tfl_arrivals.",
+    schedule="*/15 * * * *",
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
-    default_args=default_args,
+    default_args=_default_args,
     tags=["tfl", "portfolio"],
-    on_success_callback=on_success,
     on_failure_callback=on_failure,
-) as dag:
+) as ingest_dag:
 
     ingest_line_status = BashOperator(
         task_id="ingest_line_status",
@@ -69,22 +77,46 @@ with DAG(
         bash_command=f"cd {PROJECT_DIR} && python src/main.py arrivals {_STOP_FLAGS}",
     )
 
+    # Incremental merge: only processes rows newer than the current table max.
+    # Near-zero cost compared to a full dbt run.
+    dbt_refresh_staging = BashOperator(
+        task_id="dbt_refresh_staging",
+        bash_command=(
+            f"cd {DBT_PROJECT_DIR} && dbt run -s stg_tfl_arrivals {DBT_FLAGS}"
+        ),
+    )
+
+    [ingest_line_status, ingest_arrivals] >> dbt_refresh_staging
+
+# ---------------------------------------------------------------------------
+# DAG 2: transform — every hour
+# Rebuilds the 5 historical mart tables (incremental) and runs schema tests.
+# ---------------------------------------------------------------------------
+with DAG(
+    dag_id="tfl_transform",
+    description="Incremental dbt mart rebuild + schema tests (hourly).",
+    schedule="0 * * * *",
+    start_date=datetime(2026, 1, 1),
+    catchup=False,
+    max_active_runs=1,
+    default_args=_default_args,
+    tags=["tfl", "portfolio"],
+    on_success_callback=on_success,
+    on_failure_callback=on_failure,
+) as transform_dag:
+
     dbt_run = BashOperator(
         task_id="dbt_run",
         bash_command=(
-            f"cd {DBT_PROJECT_DIR} && dbt run"
-            " --profiles-dir $DBT_PROFILES_DIR"
-            " --log-path /tmp/dbt --target-path /tmp/dbt-target"
+            f"cd {DBT_PROJECT_DIR} && dbt run -s marts {DBT_FLAGS}"
         ),
     )
 
     dbt_test = BashOperator(
         task_id="dbt_test",
         bash_command=(
-            f"cd {DBT_PROJECT_DIR} && dbt test"
-            " --profiles-dir $DBT_PROFILES_DIR"
-            " --log-path /tmp/dbt --target-path /tmp/dbt-target"
+            f"cd {DBT_PROJECT_DIR} && dbt test {DBT_FLAGS}"
         ),
     )
 
-    [ingest_line_status, ingest_arrivals] >> dbt_run >> dbt_test
+    dbt_run >> dbt_test
