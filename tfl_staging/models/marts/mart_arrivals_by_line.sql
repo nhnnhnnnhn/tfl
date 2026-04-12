@@ -2,22 +2,16 @@
     config(
         materialized='incremental',
         unique_key=['line_id', 'load_date', 'hour_of_day'],
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert'
     )
 }}
-
--- mart_arrivals_by_line.sql
--- Wait-time statistics aggregated per line per day per hour.
--- Grain: (line_id, load_date, hour_of_day)
--- Powers: Dashboard 2 → Avg wait time by line
---         Dashboard 3 → Heatmap delay (line dimension)
 
 with arrivals as (
 
     select * from {{ ref('stg_tfl_arrivals') }}
 
     {% if is_incremental() %}
-    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
+    where load_date >= (select max(load_date) - INTERVAL '1 day' from {{ this }})
     {% endif %}
 
 ),
@@ -28,15 +22,15 @@ by_line_hour as (
         line_id,
         line_name,
         load_date,
-        hour(ingestion_timestamp)                             as hour_of_day,
-        dayofweek(ingestion_timestamp)                        as day_of_week,   -- 0=Sun … 6=Sat
-        dayname(ingestion_timestamp)                          as day_name,
+        EXTRACT(HOUR FROM ingestion_timestamp)                             as hour_of_day,
+        EXTRACT(DOW FROM ingestion_timestamp)                              as day_of_week,   -- 0=Sun … 6=Sat
+        TO_CHAR(ingestion_timestamp, 'Day')                                as day_name,
 
         -- Peak hours: 07-09 and 17-19 weekdays
         case
-            when dayofweek(ingestion_timestamp) in (0, 6)   then 'Weekend'
-            when hour(ingestion_timestamp) between 7 and 9   then 'AM Peak'
-            when hour(ingestion_timestamp) between 17 and 19 then 'PM Peak'
+            when EXTRACT(DOW FROM ingestion_timestamp) in (0, 6)   then 'Weekend'
+            when EXTRACT(HOUR FROM ingestion_timestamp) between 7 and 9   then 'AM Peak'
+            when EXTRACT(HOUR FROM ingestion_timestamp) between 17 and 19 then 'PM Peak'
             else 'Off-Peak'
         end                                                   as period_type,
 
@@ -53,9 +47,9 @@ by_line_hour as (
         line_id,
         line_name,
         load_date,
-        hour(ingestion_timestamp),
-        dayofweek(ingestion_timestamp),
-        dayname(ingestion_timestamp)
+        EXTRACT(HOUR FROM ingestion_timestamp),
+        EXTRACT(DOW FROM ingestion_timestamp),
+        TO_CHAR(ingestion_timestamp, 'Day')
 
 )
 

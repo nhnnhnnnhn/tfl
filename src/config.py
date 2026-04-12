@@ -31,29 +31,25 @@ class TflConfig:
 
 
 @dataclass(frozen=True)
-class SnowflakeConfig:
-    account: str
+class PostgresConfig:
+    host: str
+    port: int
+    dbname: str
     user: str
     password: str
-    warehouse: str
-    database: str
-    schema: str
-    role: str
 
 
 def load_tfl_config() -> TflConfig:
     return TflConfig(app_key=_require("TFL_APP_KEY"))
 
 
-def load_snowflake_config() -> SnowflakeConfig:
-    return SnowflakeConfig(
-        account=_require("SNOWFLAKE_ACCOUNT"),
-        user=_require("SNOWFLAKE_USER"),
-        password=_require("SNOWFLAKE_PASSWORD"),
-        warehouse=_require("SNOWFLAKE_WAREHOUSE"),
-        database=_require("SNOWFLAKE_DATABASE"),
-        schema=_require("SNOWFLAKE_SCHEMA"),
-        role=_require("SNOWFLAKE_ROLE"),
+def load_postgres_config() -> PostgresConfig:
+    return PostgresConfig(
+        host=_require("POSTGRES_HOST"),
+        port=int(_require("POSTGRES_PORT")),
+        dbname=_require("POSTGRES_DB"),
+        user=_require("POSTGRES_USER"),
+        password=_require("POSTGRES_PASSWORD"),
     )
 
 

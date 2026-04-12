@@ -2,8 +2,8 @@ version: 2
 
 sources:
   - name: raw
-    database: TFL_DB
-    schema: RAW
+    database: "{{ env_var('POSTGRES_DB', 'tfl_db') }}"
+    schema: raw
     description: "Raw landing zone — rows inserted by the Python ingestion service."
 
     tables:

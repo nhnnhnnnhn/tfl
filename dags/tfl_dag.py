@@ -1,7 +1,7 @@
 """
 dags/tfl_dag.py — TfL data pipeline, split into two DAGs:
 
-  tfl_ingest   — runs every 15 minutes: fetch TfL API → INSERT into RAW tables
+  tfl_ingest   — runs every 15 minutes: fetch TfL API → INSERT into raw tables
                  + incrementally merge both staging tables.
                  mart_incoming_trains, mart_current_line_status, and
                  mart_station_disruption are views on the staging tables so
@@ -10,7 +10,7 @@ dags/tfl_dag.py — TfL data pipeline, split into two DAGs:
   tfl_transform — runs hourly: incrementally rebuild the 5 historical mart
                   tables, then run schema tests scoped to marts only.
 
-Cost rationale: Python INSERTs and the staging merges are near-zero credit.
+Cost rationale: Python INSERTs and the staging merges are near-zero cost.
 All expensive CTAS work happens once per hour, not 4× per hour.
 """
 
@@ -56,12 +56,12 @@ _default_args = {
 
 # ---------------------------------------------------------------------------
 # DAG 1: ingest — every 15 minutes
-# Fetches TfL API → RAW tables, then incrementally merges both staging
+# Fetches TfL API → raw tables, then incrementally merges both staging
 # tables so the three view-based marts always reflect the latest data.
 # ---------------------------------------------------------------------------
 with DAG(
     dag_id="tfl_ingest",
-    description="Fetch TfL API → RAW + refresh staging tables.",
+    description="Fetch TfL API → raw + refresh staging tables.",
     schedule="*/15 * * * *",
     start_date=datetime(2026, 1, 1),
     catchup=False,

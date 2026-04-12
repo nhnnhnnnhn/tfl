@@ -2,7 +2,7 @@
     config(
         materialized='incremental',
         unique_key='prediction_id',
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert'
     )
 }}
 
@@ -11,7 +11,7 @@ with source as (
     select * from {{ source('raw', 'raw_tfl_arrivals') }}
 
     -- On incremental runs only pull rows newer than the latest we already hold.
-    -- The MERGE on unique_key='prediction_id' then upserts so each prediction
+    -- The DELETE+INSERT on unique_key='prediction_id' then upserts so each prediction
     -- always reflects its most recent snapshot.
     {% if is_incremental() %}
     where ingestion_timestamp > (select max(ingestion_timestamp) from {{ this }})
@@ -37,7 +37,7 @@ renamed as (
         towards,
         expected_arrival,
 
-        -- raw payload (VARIANT)
+        -- raw payload (JSONB)
         raw_payload,
 
         -- ingestion metadata
@@ -64,4 +64,4 @@ deduped as (
 
 )
 
-select * exclude (rn) from deduped where rn = 1
+select * from deduped where rn = 1

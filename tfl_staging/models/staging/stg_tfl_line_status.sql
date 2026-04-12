@@ -2,7 +2,7 @@
     config(
         materialized='incremental',
         unique_key=['line_id', 'ingestion_timestamp', 'status_severity'],
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert'
     )
 }}
 
@@ -27,7 +27,7 @@ renamed as (
         status_severity_description,
         reason,
 
-        -- raw payload (VARIANT) — kept for downstream replay
+        -- raw payload (JSONB) — kept for downstream replay
         raw_payload,
 
         -- ingestion metadata

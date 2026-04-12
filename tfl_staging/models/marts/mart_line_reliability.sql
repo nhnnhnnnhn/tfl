@@ -2,7 +2,7 @@
     config(
         materialized='incremental',
         unique_key=['line_id', 'load_date'],
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert'
     )
 }}
 
@@ -12,33 +12,38 @@
 -- Powers: Dashboard 2 → Delay count by day, Reliability score
 --         Dashboard 3 → Worst performing lines
 --
--- Note: MIN_BY is avoided because Snowflake rejects its internal ORDER BY
--- when the column comes from a CTE. Instead, worst_status uses QUALIFY +
--- ROW_NUMBER() which is the idiomatic Snowflake pattern.
+-- Note: PostgreSQL doesn't support MIN_BY, so we use a subquery with
+-- ROW_NUMBER() to pick the worst status description per (line, day).
 
 with disruptions as (
 
     select * from {{ ref('stg_tfl_line_status') }}
 
     {% if is_incremental() %}
-    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
+    where load_date >= (select max(load_date) - INTERVAL '1 day' from {{ this }})
     {% endif %}
 
 ),
 
--- Pick the single worst-status row per (line, day) using QUALIFY so we can
--- surface a human-readable description without MIN_BY.
+-- Pick the single worst-status row per (line, day) using ROW_NUMBER().
 worst_status as (
 
     select
         line_id,
         load_date,
         status_severity_description  as worst_status_description
-    from disruptions
-    qualify row_number() over (
-        partition by line_id, load_date
-        order by status_severity asc          -- lowest severity = worst service
-    ) = 1
+    from (
+        select
+            line_id,
+            load_date,
+            status_severity_description,
+            row_number() over (
+                partition by line_id, load_date
+                order by status_severity asc          -- lowest severity = worst service
+            ) as rn
+        from disruptions
+    ) ranked
+    where rn = 1
 
 ),
 
@@ -60,13 +65,13 @@ daily_per_line as (
         round(
             100.0
             * sum(case when status_severity = 10 then 1 else 0 end)
-            / nullif(count(*), 0)
+            / NULLIF(count(*), 0)
         , 1)                                                    as reliability_score,
 
         min(status_severity)                                    as worst_severity,
 
-        -- LISTAGG with DISTINCT does not allow WITHIN GROUP (ORDER BY) in Snowflake
-        listagg(
+        -- STRING_AGG with DISTINCT — PostgreSQL equivalent of Snowflake LISTAGG
+        string_agg(
             distinct case when status_severity < 10 then reason else null end,
             ' | '
         )                                                       as disruption_reasons

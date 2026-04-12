@@ -2,12 +2,12 @@
     config(
         materialized='incremental',
         unique_key=['line_id', 'load_date'],
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert'
     )
 }}
 
 -- mart_line_consistency.sql
--- Daily service consistency metrics per line.
+-- Daily service consistency metrics per line derived from arrival wait-time stats.
 -- Grain: (line_id, load_date)
 -- Powers: Dashboard 2 → Service consistency (stddev, bunching, consistency score)
 --
@@ -20,7 +20,7 @@ with hourly as (
     select * from {{ ref('mart_arrivals_by_line') }}
 
     {% if is_incremental() %}
-    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
+    where load_date >= (select max(load_date) - INTERVAL '1 day' from {{ this }})
     {% endif %}
 
 ),
@@ -58,10 +58,8 @@ daily as (
         round(
             100.0 * greatest(
                 0,
-                1 - div0(
-                    coalesce(avg(stddev_wait_mins), 0),
-                    coalesce(avg(avg_wait_mins), 0)
-                )
+                1 - coalesce(avg(stddev_wait_mins), 0)
+                      / NULLIF(coalesce(avg(avg_wait_mins), 0), 0)
             ),
             1
         )                                   as consistency_score,
@@ -72,13 +70,13 @@ daily as (
         --         classic sign of train bunching.
         -- ----------------------------------------------------------------
         round(
-            div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)),
+            max(max_wait_mins) / NULLIF(coalesce(avg(avg_wait_mins), 0), 0),
             2
         )                                   as bunching_ratio,
 
         case
-            when div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)) >= 3 then 'Severe'
-            when div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)) >= 2 then 'Moderate'
+            when max(max_wait_mins) / NULLIF(coalesce(avg(avg_wait_mins), 0), 0) >= 3 then 'Severe'
+            when max(max_wait_mins) / NULLIF(coalesce(avg(avg_wait_mins), 0), 0) >= 2 then 'Moderate'
             else 'Normal'
         end                                 as bunching_level,
 

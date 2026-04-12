@@ -13,7 +13,7 @@ with latest_predictions as (
     -- so stale predictions from hours ago don't appear.
     select *
     from {{ ref('stg_tfl_arrivals') }}
-    where ingestion_timestamp >= dateadd('minute', -30, current_timestamp())
+    where ingestion_timestamp >= CURRENT_TIMESTAMP - INTERVAL '30 minutes'
       and time_to_station_secs >= 0
 
 ),

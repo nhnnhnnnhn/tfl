@@ -1,6 +1,8 @@
 # TfL Data Pipeline
 
-A portfolio-quality end-to-end data pipeline that fetches live data from the [TfL Unified API](https://api.tfl.gov.uk), loads it into Snowflake, transforms it with dbt, orchestrates everything with Airflow, and visualises it in Power BI.
+A portfolio-quality end-to-end data pipeline that fetches live data from the [TfL Unified API](https://api.tfl.gov.uk), loads it into PostgreSQL, transforms it with dbt, orchestrates everything with Airflow, and visualises it in Power BI.
+
+**This is the PostgreSQL branch.** The `main` branch uses Snowflake.
 
 ## Pipeline overview
 
@@ -25,7 +27,7 @@ subgraph I["INGESTION"]
 end
 
 subgraph W["DATA WAREHOUSE"]
-    C["❄️ Snowflake"]
+    C["🐘 PostgreSQL"]
 end
 
 subgraph T["TRANSFORM"]
@@ -63,9 +65,9 @@ class F orchestration
 
 | Layer | Technology |
 |---|---|
-| Ingestion | Python 3.11 · httpx · snowflake-connector-python |
-| Warehouse | Snowflake (RAW + STAGING schemas) |
-| Transform | dbt 1.11 (dbt-snowflake) |
+| Ingestion | Python 3.11 · httpx · psycopg2 |
+| Warehouse | PostgreSQL 16 (raw + staging schemas) |
+| Transform | dbt 1.11 (dbt-postgres) |
 | Orchestration | Apache Airflow 2.10 (Docker · LocalExecutor) |
 | Visualisation | Power BI |
 | CI / CD | GitHub Actions → SSH deploy via Tailscale |
@@ -79,6 +81,7 @@ class F orchestration
 ```bash
 git clone https://github.com/nhnnhnnnhn/tfl/
 cd tfl
+git checkout postgresql-migration
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -88,23 +91,23 @@ pip install -r requirements.txt
 
 ```bash
 cp .env.example .env
-# Fill in TFL_APP_KEY + all SNOWFLAKE_* values
+# Fill in TFL_APP_KEY + all POSTGRES_* values
 ```
 
 Get a free TfL API key at <https://api-portal.tfl.gov.uk/>.
 
-### 3. Create Snowflake tables (one-time)
+### 3. Create raw tables (one-time)
 
 ```bash
-snowsql -a <account> -u <user> -f sql/ddl_raw_tables.sql
+psql -h <host> -U <user> -d <dbname> -f sql/ddl_raw_tables.sql
 ```
 
 Then create the dbt output schema:
 
 ```sql
-USE DATABASE TFL_DB;
-CREATE SCHEMA IF NOT EXISTS STAGING;
-GRANT ALL ON SCHEMA STAGING TO ROLE SYSADMIN;
+\c tfl_db
+CREATE SCHEMA IF NOT EXISTS staging;
+GRANT ALL ON SCHEMA staging TO <your_user>;
 ```
 
 ### 4. Run ingestion manually
@@ -152,7 +155,7 @@ dbt_run (-s marts) ──► dbt_test (-s marts)
 
 ## dbt layer
 
-**Staging** (incremental tables in `STAGING` schema):
+**Staging** (incremental tables in `staging` schema):
 
 | Model | Unique key | Notes |
 |---|---|---|
@@ -185,13 +188,11 @@ dbt_run (-s marts) ──► dbt_test (-s marts)
 | Variable | Required | Description |
 |---|---|---|
 | `TFL_APP_KEY` | ✅ | TfL API application key |
-| `SNOWFLAKE_ACCOUNT` | ✅ | Account identifier (e.g. `abc12345.eu-west-1`) |
-| `SNOWFLAKE_USER` | ✅ | Snowflake username |
-| `SNOWFLAKE_PASSWORD` | ✅ | Snowflake password |
-| `SNOWFLAKE_WAREHOUSE` | ✅ | Virtual warehouse |
-| `SNOWFLAKE_DATABASE` | ✅ | Target database |
-| `SNOWFLAKE_SCHEMA` | ✅ | Target schema (use `RAW`) |
-| `SNOWFLAKE_ROLE` | ✅ | Role with INSERT privileges |
+| `POSTGRES_HOST` | ✅ | PostgreSQL host (e.g. `localhost` or `postgres` in Docker) |
+| `POSTGRES_PORT` | ✅ | PostgreSQL port (default `5432`) |
+| `POSTGRES_DB` | ✅ | Target database (e.g. `tfl_db`) |
+| `POSTGRES_USER` | ✅ | PostgreSQL username |
+| `POSTGRES_PASSWORD` | ✅ | PostgreSQL password |
 | `AIRFLOW_SECRET_KEY` | Docker only | Airflow webserver secret key |
 | `AIRFLOW_ADMIN_PASSWORD` | Docker only | Admin UI password |
 | `TELEGRAM_BOT_TOKEN` | Optional | DAG success/failure notifications |

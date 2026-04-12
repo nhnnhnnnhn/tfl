@@ -1,11 +1,10 @@
 FROM apache/airflow:2.10.5
 
-# Install dbt-snowflake (pins dbt-core==1.11.8 transitively) then the
-# project's ingestion dependencies in a separate layer so a requirements.txt
-# change doesn't bust the dbt cache.
+# Install dbt-postgres then the project's ingestion dependencies in separate
+# layers so a requirements.txt change doesn't bust the dbt cache.
 USER airflow
 
-RUN pip install --no-cache-dir dbt-snowflake
+RUN pip install --no-cache-dir dbt-postgres
 
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt

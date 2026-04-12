@@ -19,16 +19,14 @@ tfl_staging:
   target: dev
   outputs:
     dev:
-      type: snowflake
-      account: ${SNOWFLAKE_ACCOUNT}
-      user: ${SNOWFLAKE_USER}
-      password: ${SNOWFLAKE_PASSWORD}
-      role: ${SNOWFLAKE_ROLE}
-      warehouse: ${SNOWFLAKE_WAREHOUSE}
-      database: ${SNOWFLAKE_DATABASE}
-      schema: STAGING
+      type: postgres
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT}
+      dbname: ${POSTGRES_DB}
+      user: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+      schema: staging
       threads: 4
-      client_session_keep_alive: false
 EOF
 
 echo "[entrypoint] dbt profiles.yml written to ${PROFILES_FILE}"

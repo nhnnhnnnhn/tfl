@@ -8,8 +8,8 @@
 -- Why this model exists:
 --   stations.lines is a comma-separated string ("Bakerloo, Central, Victoria").
 --   mart_current_line_status is one row per line_name.
---   Power BI cannot JOIN these directly, so we normalise here in Snowflake
---   using SPLIT_TO_TABLE, then aggregate back to station grain for the map.
+--   Power BI cannot JOIN these directly, so we normalise here in PostgreSQL
+--   using regexp_split_to_table, then aggregate back to station grain for the map.
 
 with station_line_bridge as (
 
@@ -22,9 +22,9 @@ with station_line_bridge as (
         s.fare_zone,
         s.borough,
         s.modes,
-        trim(ln.value)  as line_name     -- individual line name after split
-    from {{ ref('stations') }} s,
-    lateral split_to_table(s.lines, ',') ln
+        trim(ln)  as line_name     -- individual line name after split
+    from {{ ref('stations') }} s
+    cross join lateral regexp_split_to_table(s.lines, ',') as ln
     where s.latitude  is not null
       and s.longitude is not null
 
@@ -75,12 +75,12 @@ final as (
         end                                 as worst_disruption_level,
 
         -- True if any line at this station is disrupted
-        boolor_agg(coalesce(is_disrupted, false))  as any_line_disrupted,
+        bool_or(coalesce(is_disrupted, false))  as any_line_disrupted,
 
         -- All lines and their statuses for the tooltip
-        listagg(
+        string_agg(
             line_name || ': ' || status_description, ' | '
-        ) within group (order by status_severity asc)   as line_status_summary,
+            order by status_severity asc)   as line_status_summary,
 
         max(last_updated)                   as last_updated
 

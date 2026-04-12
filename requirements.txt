@@ -1,6 +1,6 @@
-# Core HTTP + Snowflake
+# Core HTTP + PostgreSQL
 httpx
-snowflake-connector-python
+psycopg2-binary
 python-dotenv
 
 # Utilities
