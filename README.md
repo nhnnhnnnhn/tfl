@@ -20,16 +20,13 @@ subgraph S["SOURCE"]
     A["🌐 TfL API"]
 end
 
-subgraph I["INGESTION"]
-    B["🐍 Python Extract"]
+subgraph I["EXTRACT & LOAD"]
+    B["🐍 Python\n(Extract + Load)"]
 end
 
-subgraph W["DATA WAREHOUSE"]
-    C["❄️ Snowflake"]
-end
-
-subgraph T["TRANSFORM"]
-    D["🔧 dbt Models"]
+subgraph W["DATA WAREHOUSE · Snowflake ❄️"]
+    C["📥 RAW schema"]
+    D["🔧 dbt Models\n(STAGING → MARTS)"]
 end
 
 subgraph V["VISUALIZE"]
@@ -40,10 +37,10 @@ subgraph O["ORCHESTRATION"]
     F["⏱ Airflow"]
 end
 
-A -->|"Fetch"| B
+A -->|"Extract"| B
 B -->|"Load"| C
-C -->|"Transform"| D
-D -->|"Visualize"| E
+C -->|"Transform\n(in-warehouse)"| D
+D -->|"Serve"| E
 
 F -.-> B
 F -.-> D
