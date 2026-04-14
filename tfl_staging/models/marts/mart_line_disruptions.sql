@@ -16,6 +16,17 @@ with line_status as (
 
 ),
 
+deduped as (
+
+    select *
+    from line_status
+    qualify row_number() over (
+        partition by line_id, ingestion_timestamp, status_severity
+        order by ingestion_timestamp
+    ) = 1
+
+),
+
 final as (
 
     select
@@ -32,7 +43,7 @@ final as (
         -- Good Service = severity 10; anything else is a disruption
         case when status_severity < 10 then true else false end as is_disrupted
 
-    from line_status
+    from deduped
 
 )
 
