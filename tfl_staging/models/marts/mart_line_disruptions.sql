@@ -39,8 +39,6 @@ final as (
         reason,
         ingestion_timestamp,
 
-        -- Convenience flag for Power BI filtering/conditional formatting
-        -- Good Service = severity 10; anything else is a disruption
         case when status_severity < 10 then true else false end as is_disrupted
 
     from deduped
