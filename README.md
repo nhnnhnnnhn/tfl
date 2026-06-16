@@ -69,6 +69,18 @@ class F orchestration
 
 ---
 
+## Power BI demos
+
+### Operational dashboard
+
+![Operational dashboard demo](asset/operational%20dashboard.png)
+
+### Performance dashboard
+
+![Performance dashboard demo](asset/performance%20dashboard.png)
+
+---
+
 ## Quick start
 
 ### 1. Clone and install
