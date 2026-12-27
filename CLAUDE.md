@@ -87,7 +87,7 @@ Optional: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` — if set, the `notify_failu
 
 ### Live feed
 
-- `src/stream.py` polls `/Mode/{modes}/Arrivals?count=-1` and publishes one message per board (line × station) when its `timestamp` is newer than the last one sent. Boards replace each other whole, because vehicle ids are missing (DLR) or shared (`000`).
+- `src/stream.py` polls `/Mode/{mode}/Arrivals?count=-1` for each mode (a list of modes is a 404) and publishes one message per board (line × station) when its `timestamp` is newer than the last one sent. Boards replace each other whole, because vehicle ids are missing (DLR) or shared (`000`).
 - `sql/clickhouse_raw.sql` has the target tables; `sql/clickhouse_stream.sql` has the Kafka tables and materialized views. `main.py setup-stream` runs both; it is the init container of the Deployment.
 - Unreadable messages go to `raw.tfl_stream_errors`.
 - TfL's caches are the limit on freshness (30–90 s), so polling faster than about 15 s gains little.

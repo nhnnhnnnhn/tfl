@@ -2,9 +2,13 @@
 
 import json
 
+import httpx
 import pytest
 
+from config import TflConfig
+from extractors.live_arrivals import fetch_mode_arrivals
 from stream import ARRIVALS_TOPIC, ArrivalBoards, publish_arrivals
+from tfl_client import TflApiError, TflClient
 
 
 class FakePublisher:
@@ -51,3 +55,35 @@ def test_a_failed_batch_is_sent_again():
         publish_arrivals(publisher, boards, [prediction(10)])
     publisher.fail = False
     assert publish_arrivals(publisher, boards, [prediction(10)]) == 1
+
+
+def client_with(broken: set[str]) -> TflClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        mode = request.url.path.split("/")[2]
+        # Like TfL: a list of modes is not a mode.
+        if mode in broken or "," in mode:
+            return httpx.Response(404)
+        assert request.url.params["count"] == "-1"
+        return httpx.Response(200, json=[{"modeName": mode}])
+
+    return TflClient(TflConfig("key"), transport=httpx.MockTransport(handler), backoff_secs=0)
+
+
+def test_modes_are_fetched_one_by_one():
+    with client_with(set()) as client:
+        assert [p["modeName"] for p in fetch_mode_arrivals(client, "tube,dlr")] == ["tube", "dlr"]
+
+
+def test_one_broken_mode_does_not_stop_the_others():
+    with client_with({"dlr"}) as client:
+        assert fetch_mode_arrivals(client, "tube,dlr") == [{"modeName": "tube"}]
+    with client_with({"tube", "dlr"}) as client, pytest.raises(TflApiError):
+        fetch_mode_arrivals(client, "tube,dlr")
+
+
+def test_fractions_of_a_second_are_compared_as_time():
+    # As text, "...22Z" sorts after "...22.4Z".
+    publisher, boards = FakePublisher(), ArrivalBoards()
+    for stamp in ("2026-12-27T16:07:22Z", "2026-12-27T16:07:22.4Z"):
+        board = [prediction(0) | {"timestamp": stamp}]
+        assert publish_arrivals(publisher, boards, board) == 1

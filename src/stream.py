@@ -17,6 +17,7 @@ import json
 import logging
 import time
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -80,9 +81,9 @@ class ArrivalBoards:
     """
 
     def __init__(self) -> None:
-        self._published: dict[str, str] = {}
+        self._published: dict[str, datetime] = {}
 
-    def changed(self, predictions: list[dict[str, Any]]) -> dict[str, tuple[str, str]]:
+    def changed(self, predictions: list[dict[str, Any]]) -> dict[str, tuple[datetime, str]]:
         """Return {key: (calculated_at, JSON)} of the boards newer than those published."""
         boards: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for p in predictions:
@@ -90,14 +91,14 @@ class ArrivalBoards:
 
         news = {}
         for key, board in boards.items():
-            # ISO 8601 UTC strings of the same format, so they sort by time.
-            calculated_at = max(p["timestamp"] for p in board)
+            # Parsed, not compared as text: TfL drops trailing zeros of the fraction.
+            calculated_at = max(datetime.fromisoformat(p["timestamp"]) for p in board)
             # Older than published means that a cache has served an old copy.
-            if calculated_at > self._published.get(key, ""):
+            if key not in self._published or calculated_at > self._published[key]:
                 value = {
                     "lineId": board[0].get("lineId"),
                     "naptanId": board[0].get("naptanId"),
-                    "timestamp": calculated_at,
+                    "timestamp": calculated_at.isoformat(timespec="milliseconds"),
                     "predictions": [
                         {k: v for k, v in p.items() if k not in _DROPPED_FIELDS} for p in board
                     ],
@@ -105,7 +106,7 @@ class ArrivalBoards:
                 news[key] = (calculated_at, json.dumps(value, ensure_ascii=False))
         return news
 
-    def mark_published(self, news: dict[str, tuple[str, str]]) -> None:
+    def mark_published(self, news: dict[str, tuple[datetime, str]]) -> None:
         self._published.update({key: calculated_at for key, (calculated_at, _) in news.items()})
 
 
