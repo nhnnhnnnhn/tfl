@@ -35,7 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       clickhouse:
-        image: clickhouse/clickhouse-server:26.12
+        # The plain 26.12 tag has no shell, so --health-cmd cannot run in it.
+        image: clickhouse/clickhouse-server:26.12-ubuntu
         env:
           CLICKHOUSE_USER: ci
           CLICKHOUSE_PASSWORD: ci
