@@ -16,6 +16,3 @@ ARRIVAL_STOPS: dict[str, str] = {
     "940GZZLUCYF": "Canary Wharf",
     "940GZZLUGPK": "Green Park",
 }
-
-# Bus stops are not in the stations seed, so they are listed separately.
-ARRIVAL_BUS_STOPS: list[str] = ["490000173RA"]

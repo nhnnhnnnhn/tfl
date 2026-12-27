@@ -24,9 +24,9 @@ from airflow.operators.bash import BashOperator
 # src/ is bind-mounted at /opt/airflow/src inside the container.
 sys.path.insert(0, "/opt/airflow/src")
 from notifications import on_failure, on_success  # noqa: E402
-from stops import ARRIVAL_BUS_STOPS, ARRIVAL_STOPS  # noqa: E402
+from stops import ARRIVAL_STOPS  # noqa: E402
 
-_STOP_FLAGS = " ".join(f"--stop {sid}" for sid in [*ARRIVAL_STOPS, *ARRIVAL_BUS_STOPS])
+_STOP_FLAGS = " ".join(f"--stop {sid}" for sid in ARRIVAL_STOPS)
 
 PROJECT_DIR = "/opt/airflow"
 DBT_PROJECT_DIR = f"{PROJECT_DIR}/tfl_staging"

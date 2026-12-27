@@ -4,7 +4,7 @@ main.py — CLI entrypoint for the TfL ingestion service.
 Usage:
     python src/main.py line-status
     python src/main.py arrivals --stop 940GZZLUOXC
-    python src/main.py arrivals --stop 940GZZLUOXC --stop 490000173RA
+    python src/main.py arrivals --stop 940GZZLUOXC --stop 940GZZLUKSX
 
 Add more sub-commands here as you add new extractors — the pattern is always:
   1. fetch raw JSON via an extractor

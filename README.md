@@ -115,6 +115,9 @@ docker compose --profile local up -d clickhouse
 
 On an existing server, run [`sql/clickhouse_raw.sql`](sql/clickhouse_raw.sql) once; it is safe to run again.
 Behind an OpenShift Route, set `CLICKHOUSE_PORT=443` and `CLICKHOUSE_SECURE=true`.
+If the Route uses the cluster's own ingress CA, Python does not trust it, even when the operating system does.
+Point `SSL_CERT_FILE` at a PEM file with the public roots (`python -m certifi`) plus that CA.
+Inside the cluster, use the Service on port 8123 instead.
 
 ### 4. Run ingestion manually
 

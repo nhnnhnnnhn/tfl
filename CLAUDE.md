@@ -16,7 +16,7 @@ python src/main.py line-status --modes "tube,elizabeth-line"
 
 # Ingest arrivals (repeat --stop for multiple stops)
 python src/main.py arrivals --stop 940GZZLUOXC
-python src/main.py arrivals --stop 940GZZLUOXC --stop 490000173RA
+python src/main.py arrivals --stop 940GZZLUOXC --stop 940GZZLUKSX
 
 # Increase log verbosity
 LOG_LEVEL=DEBUG python src/main.py line-status
