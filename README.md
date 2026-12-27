@@ -226,7 +226,7 @@ dbt_source_freshness ──► dbt_build (-s intermediate marts)
 | `CLICKHOUSE_PORT` | Optional | Default `8123`; `443` through the OpenShift Route |
 | `CLICKHOUSE_SECURE` | Optional | `true` for HTTPS |
 | `CLICKHOUSE_USER` / `CLICKHOUSE_PASSWORD` | ✅ | Ingestion user |
-| `CLICKHOUSE_DBT_USER` / `CLICKHOUSE_DBT_PASSWORD` | ✅ for dbt | dbt user |
+| `CLICKHOUSE_DBT_USER` / `CLICKHOUSE_DBT_PASSWORD` | — | Separate dbt user; empty means the user above |
 | `DBT_TARGET` | Optional | `prod` writes to `staging` and `marts`; `dev` adds the `DBT_DEV_SCHEMA` prefix |
 | `AIRFLOW_SECRET_KEY` | Docker only | Airflow webserver secret key |
 | `AIRFLOW_ADMIN_PASSWORD` | Docker only | Admin UI password |

@@ -10,8 +10,9 @@ tfl_staging:
       host: "{{ env_var('CLICKHOUSE_HOST') }}"
       port: "{{ env_var('CLICKHOUSE_PORT', '8123') | int }}"
       secure: "{{ (env_var('CLICKHOUSE_SECURE', 'false') | lower == 'true') | as_bool }}"
-      user: "{{ env_var('CLICKHOUSE_DBT_USER') }}"
-      password: "{{ env_var('CLICKHOUSE_DBT_PASSWORD') }}"
+      # One user for everything: leave the two CLICKHOUSE_DBT_* variables empty.
+      user: "{{ env_var('CLICKHOUSE_DBT_USER', '') or env_var('CLICKHOUSE_USER') }}"
+      password: "{{ env_var('CLICKHOUSE_DBT_PASSWORD', '') or env_var('CLICKHOUSE_PASSWORD') }}"
       schema: staging
       threads: 4
       use_lw_deletes: true

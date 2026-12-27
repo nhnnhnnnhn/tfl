@@ -24,7 +24,7 @@ LOG_LEVEL=DEBUG python src/main.py line-status
 
 ## dbt
 
-dbt commands run from inside `tfl_staging/`. `profiles.yml` is committed there and reads `CLICKHOUSE_HOST`, `CLICKHOUSE_DBT_USER`, `CLICKHOUSE_DBT_PASSWORD` and `DBT_TARGET` from the environment. Install dbt from `requirements-dbt.txt` in its own virtualenv.
+dbt commands run from inside `tfl_staging/`. `profiles.yml` is committed there and reads the `CLICKHOUSE_*` variables and `DBT_TARGET` from the environment. Install dbt from `requirements-dbt.txt` in its own virtualenv.
 
 ```bash
 cd tfl_staging
@@ -88,7 +88,7 @@ Required GitHub Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DEPLOY_HOST`,
 
 Copy `.env.example` → `.env` and fill in values. `config.py` calls `load_dotenv()` at import time and raises `EnvironmentError` with a clear message if any required variable is missing.
 
-Required variables: `TFL_APP_KEY`, `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`; for dbt also `CLICKHOUSE_DBT_USER`, `CLICKHOUSE_DBT_PASSWORD`. Optional: `CLICKHOUSE_PORT` (8123), `CLICKHOUSE_SECURE` (false), `CLICKHOUSE_RAW_DATABASE` (raw), `DBT_TARGET`.
+Required variables: `TFL_APP_KEY`, `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`. Optional: `CLICKHOUSE_DBT_USER` and `CLICKHOUSE_DBT_PASSWORD` (a separate dbt user; empty means the same user), `CLICKHOUSE_PORT` (8123), `CLICKHOUSE_SECURE` (false), `CLICKHOUSE_RAW_DATABASE` (raw), `DBT_TARGET`.
 
 Docker-only: `AIRFLOW_SECRET_KEY`, `AIRFLOW_ADMIN_PASSWORD`.
 
