@@ -64,7 +64,7 @@ def transform_line_status(
                     "status_severity": status.get("statusSeverity"),
                     "status_severity_description": status.get("statusSeverityDescription"),
                     "reason": status.get("reason"),  # null when no disruption
-                    "raw_payload": line,  # dict; loader wraps with PARSE_JSON
+                    "raw_payload": line,  # dict; the loader serialises it
                     "source_endpoint": "/Line/Mode/*/Status",
                     "ingestion_timestamp": ts,
                     "load_date": ts.date(),

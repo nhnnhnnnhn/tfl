@@ -1,0 +1,23 @@
+# Credentials come from environment variables, so this file is safe to commit.
+# target "prod" writes to the databases `staging` and `marts`; any other target
+# writes to `<DBT_DEV_SCHEMA>_staging` and `<DBT_DEV_SCHEMA>_marts`.
+tfl_staging:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    prod: &base
+      type: clickhouse
+      driver: http
+      host: "{{ env_var('CLICKHOUSE_HOST') }}"
+      port: "{{ env_var('CLICKHOUSE_PORT', '8123') | int }}"
+      secure: "{{ (env_var('CLICKHOUSE_SECURE', 'false') | lower == 'true') | as_bool }}"
+      # One user for everything: leave the two CLICKHOUSE_DBT_* variables empty.
+      user: "{{ env_var('CLICKHOUSE_DBT_USER', '') or env_var('CLICKHOUSE_USER') }}"
+      password: "{{ env_var('CLICKHOUSE_DBT_PASSWORD', '') or env_var('CLICKHOUSE_PASSWORD') }}"
+      schema: staging
+      threads: 4
+      use_lw_deletes: true
+      custom_settings:
+        join_use_nulls: 1   # unmatched LEFT JOIN rows give NULL, as in standard SQL
+    dev:
+      <<: *base
+      schema: "{{ env_var('DBT_DEV_SCHEMA', 'dev') }}"

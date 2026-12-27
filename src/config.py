@@ -31,29 +31,27 @@ class TflConfig:
 
 
 @dataclass(frozen=True)
-class SnowflakeConfig:
-    account: str
+class ClickHouseConfig:
+    host: str
+    port: int
+    secure: bool
     user: str
     password: str
-    warehouse: str
     database: str
-    schema: str
-    role: str
 
 
 def load_tfl_config() -> TflConfig:
     return TflConfig(app_key=_require("TFL_APP_KEY"))
 
 
-def load_snowflake_config() -> SnowflakeConfig:
-    return SnowflakeConfig(
-        account=_require("SNOWFLAKE_ACCOUNT"),
-        user=_require("SNOWFLAKE_USER"),
-        password=_require("SNOWFLAKE_PASSWORD"),
-        warehouse=_require("SNOWFLAKE_WAREHOUSE"),
-        database=_require("SNOWFLAKE_DATABASE"),
-        schema=_require("SNOWFLAKE_SCHEMA"),
-        role=_require("SNOWFLAKE_ROLE"),
+def load_clickhouse_config() -> ClickHouseConfig:
+    return ClickHouseConfig(
+        host=_require("CLICKHOUSE_HOST"),
+        port=int(os.getenv("CLICKHOUSE_PORT", "8123")),
+        secure=os.getenv("CLICKHOUSE_SECURE", "false").lower() == "true",
+        user=_require("CLICKHOUSE_USER"),
+        password=_require("CLICKHOUSE_PASSWORD"),
+        database=os.getenv("CLICKHOUSE_RAW_DATABASE", "raw"),
     )
 
 

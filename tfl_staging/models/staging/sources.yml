@@ -2,8 +2,7 @@ version: 2
 
 sources:
   - name: raw
-    database: TFL_DB
-    schema: RAW
+    schema: "{{ env_var('CLICKHOUSE_RAW_DATABASE', 'raw') }}"
     description: "Raw landing zone — rows inserted by the Python ingestion service."
 
     tables:
@@ -11,9 +10,14 @@ sources:
         description: >
           One row per (line × status period) per ingestion run.
           A line can have multiple concurrent disruptions.
+        config:
+          loaded_at_field: ingestion_timestamp
+          freshness:
+            warn_after: {count: 45, period: minute}
+            error_after: {count: 2, period: hour}
 
       - name: raw_tfl_arrivals
         description: >
-          One row per vehicle arrival prediction per ingestion run.
-          Predictions are refreshed every ~30 s so consecutive runs produce
-          overlapping data — de-duplication happens in this staging layer.
+          One row per arrival prediction per ingestion run. All rows of a run share
+          one ingestion_timestamp, so a run is a complete snapshot of each stop.
+          No freshness check: there are no predictions while the network is closed at night.

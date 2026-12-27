@@ -1,6 +1,6 @@
 # TfL Data Pipeline
 
-A portfolio-quality end-to-end data pipeline that fetches live data from the [TfL Unified API](https://api.tfl.gov.uk), loads it into Snowflake, transforms it with dbt, orchestrates everything with Airflow, and visualises it in Power BI.
+A portfolio-quality end-to-end data pipeline that fetches live data from the [TfL Unified API](https://api.tfl.gov.uk), loads it into ClickHouse, transforms it with dbt, orchestrates everything with Airflow, and visualises it in Power BI.
 
 ## Pipeline overview
 
@@ -24,8 +24,8 @@ subgraph I["EXTRACT & LOAD"]
     B["🐍 Python\n(Extract + Load)"]
 end
 
-subgraph W["DATA WAREHOUSE · Snowflake ❄️"]
-    C["📥 RAW schema"]
+subgraph W["DATA WAREHOUSE · ClickHouse"]
+    C["📥 raw database"]
     D["🔧 dbt Models\n(STAGING → MARTS)"]
 end
 
@@ -60,16 +60,19 @@ class F orchestration
 
 | Layer | Technology |
 |---|---|
-| Ingestion | Python 3.11 · httpx · snowflake-connector-python |
-| Warehouse | Snowflake (RAW + STAGING schemas) |
-| Transform | dbt 1.11 (dbt-snowflake) |
+| Ingestion | Python 3.12 · httpx · clickhouse-connect |
+| Warehouse | ClickHouse 26.12 (databases `raw`, `staging`, `marts`), self-hosted on OpenShift |
+| Transform | dbt 1.12 (dbt-clickhouse) |
 | Orchestration | Apache Airflow 2.10 (Docker · LocalExecutor) |
 | Visualisation | Power BI |
-| CI / CD | GitHub Actions → SSH deploy via Tailscale |
+| CI / CD | GitHub Actions; manual SSH deploy via Tailscale |
 
 ---
 
 ## Power BI demos
+
+> These screenshots predate the ClickHouse migration: their wait times, consistency scores and
+> disruption levels use the old definitions, and three stations were mislabelled.
 
 ### Operational dashboard
 
@@ -97,30 +100,46 @@ pip install -r requirements.txt
 
 ```bash
 cp .env.example .env
-# Fill in TFL_APP_KEY + all SNOWFLAKE_* values
+# Fill in TFL_APP_KEY + the CLICKHOUSE_* values
 ```
 
 Get a free TfL API key at <https://api-portal.tfl.gov.uk/>.
 
-### 3. Create Snowflake tables (one-time)
+### 3. Start ClickHouse and create the tables
+
+Local container (creates the databases and tables on first start):
 
 ```bash
-snowsql -a <account> -u <user> -f sql/ddl_raw_tables.sql
+docker compose --profile local up -d clickhouse
 ```
 
-Then create the dbt output schema:
-
-```sql
-USE DATABASE TFL_DB;
-CREATE SCHEMA IF NOT EXISTS STAGING;
-GRANT ALL ON SCHEMA STAGING TO ROLE SYSADMIN;
-```
+On an existing server, run [`sql/clickhouse_raw.sql`](sql/clickhouse_raw.sql) once; it is safe to run again.
+Behind an OpenShift Route, set `CLICKHOUSE_PORT=443` and `CLICKHOUSE_SECURE=true`.
+If the Route uses the cluster's own ingress CA, Python does not trust it, even when the operating system does.
+Point `SSL_CERT_FILE` at a PEM file with the public roots (`python -m certifi`) plus that CA.
+Inside the cluster, use the Service on port 8123 instead.
 
 ### 4. Run ingestion manually
 
 ```bash
 python src/main.py line-status
 python src/main.py arrivals --stop 940GZZLUOXC --stop 940GZZLUKSX
+```
+
+### 5. Build the dbt models once
+
+```bash
+pip install -r requirements-dbt.txt      # use a separate virtualenv
+cd tfl_staging && dbt build --profiles-dir .
+```
+
+This loads the seeds and creates the views that the 15-minute snapshot needs.
+
+### 6. Run the tests
+
+```bash
+pip install pytest
+CLICKHOUSE_HOST=localhost pytest          # without CLICKHOUSE_HOST only the unit tests run
 ```
 
 ---
@@ -152,40 +171,52 @@ ingest_line_status ──┐
 ingest_arrivals    ──┘
 ```
 
-**`tfl_transform` — every hour**
+**`tfl_transform` — every hour, at :10**
 ```
-dbt_run (-s marts) ──► dbt_test (-s marts)
+dbt_source_freshness ──► dbt_build (-s intermediate marts)
 ```
 
 ---
 
 ## dbt layer
 
-**Staging** (incremental tables in `STAGING` schema):
+**Staging** (incremental, database `staging`):
 
 | Model | Unique key | Notes |
 |---|---|---|
-| `stg_tfl_line_status` | `(line_id, ingestion_timestamp, status_severity)` | Pass-through merge |
-| `stg_tfl_arrivals` | `prediction_id` | De-duplicates via `ROW_NUMBER()` |
+| `stg_tfl_line_status` | `status_key` | Every concurrent status of every run |
+| `stg_tfl_arrivals` | `arrival_key` | Every snapshot is kept; adds London date and hour |
 
-**Snapshot** (SCD Type 2):
+**Intermediate** (database `staging`):
 
-| Snapshot | Strategy | Tracks |
+| Model | Grain | Notes |
 |---|---|---|
-| `snap_tfl_line_status` | `check` on severity + description + reason | When each line's status changes |
+| `int_line_statuses` | status row | Adds the disruption level from the `line_status_severity` seed |
+| `int_line_status_worst` | line × run | Worst concurrent status |
+| `int_headways` | train with a train ahead | Predicted gap to the previous train at the platform |
 
-**Marts**:
+**Snapshot**: `snap_tfl_line_status` (SCD Type 2) records when a line's worst status changes.
+
+**Marts** (database `marts`):
 
 | Model | Grain | Type |
 |---|---|---|
 | `mart_current_line_status` | line | view |
-| `mart_incoming_trains` | stop × prediction | view |
+| `mart_incoming_trains` | prediction | view |
 | `mart_station_disruption` | station | view |
-| `mart_line_disruptions` | line × ingestion run | incremental |
+| `mart_line_disruptions` | line × run × status | incremental |
 | `mart_line_reliability` | line × day | incremental |
 | `mart_line_consistency` | line × day | incremental |
 | `mart_arrivals_by_station` | station × day × hour | incremental |
 | `mart_arrivals_by_line` | line × day × hour | incremental |
+
+### Metric definitions
+
+- **Headway** is the gap between consecutive trains due at one platform in one snapshot. It is a *predicted* headway: TfL's feed has no actual arrival times.
+- **Expected wait** is `sum(h²) / (2·sum(h))`, the mean wait of a passenger who turns up at random.
+- **Consistency score** is `100 × (1 − stddev / mean)` of gaps at the same platform and hour.
+- **Reliability score** is the share of runs with Good Service, counting only runs in which the line was meant to operate.
+- Days, hours and peaks are London time (`service_date`, `hour_of_day`).
 
 ---
 
@@ -194,13 +225,12 @@ dbt_run (-s marts) ──► dbt_test (-s marts)
 | Variable | Required | Description |
 |---|---|---|
 | `TFL_APP_KEY` | ✅ | TfL API application key |
-| `SNOWFLAKE_ACCOUNT` | ✅ | Account identifier (e.g. `abc12345.eu-west-1`) |
-| `SNOWFLAKE_USER` | ✅ | Snowflake username |
-| `SNOWFLAKE_PASSWORD` | ✅ | Snowflake password |
-| `SNOWFLAKE_WAREHOUSE` | ✅ | Virtual warehouse |
-| `SNOWFLAKE_DATABASE` | ✅ | Target database |
-| `SNOWFLAKE_SCHEMA` | ✅ | Target schema (use `RAW`) |
-| `SNOWFLAKE_ROLE` | ✅ | Role with INSERT privileges |
+| `CLICKHOUSE_HOST` | ✅ | ClickHouse host (HTTP interface) |
+| `CLICKHOUSE_PORT` | Optional | Default `8123`; `443` through the OpenShift Route |
+| `CLICKHOUSE_SECURE` | Optional | `true` for HTTPS |
+| `CLICKHOUSE_USER` / `CLICKHOUSE_PASSWORD` | ✅ | Ingestion user |
+| `CLICKHOUSE_DBT_USER` / `CLICKHOUSE_DBT_PASSWORD` | — | Separate dbt user; empty means the user above |
+| `DBT_TARGET` | Optional | `prod` writes to `staging` and `marts`; `dev` adds the `DBT_DEV_SCHEMA` prefix |
 | `AIRFLOW_SECRET_KEY` | Docker only | Airflow webserver secret key |
 | `AIRFLOW_ADMIN_PASSWORD` | Docker only | Admin UI password |
 | `TELEGRAM_BOT_TOKEN` | Optional | DAG success/failure notifications |
@@ -212,7 +242,8 @@ dbt_run (-s marts) ──► dbt_test (-s marts)
 ## CI / CD
 
 Every push and PR to `main` runs:
-1. **lint** — `ruff check src/ dags/`
-2. **docker-build** — builds the image (no push)
+1. **lint** — `ruff check src/ dags/ tests/`
+2. **test** — unit tests, then loader and dbt end to end on a ClickHouse container
+3. **docker-build** — builds the image (no push)
 
-On merge to `main`, a **deploy** job SSHs into the server via Tailscale and runs `git pull && docker compose up --build -d`.
+**deploy** is manual: Actions → *CI / CD* → *Run workflow* on `main`. It connects over Tailscale and runs `git pull && docker compose up --build -d`.

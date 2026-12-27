@@ -26,6 +26,9 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+# httpx logs the full request URL, including the bot token, at INFO.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 _TELEGRAM_API = "https://api.telegram.org"
 
 
@@ -51,8 +54,9 @@ def _send(message: str) -> None:
         response.raise_for_status()
         logger.info("Telegram notification sent.")
     except Exception as exc:
-        # Notification failure must never crash the pipeline.
-        logger.error("Telegram notification failed: %s", exc)
+        # Notification failure must never crash the pipeline. Log only the type:
+        # httpx error messages contain the URL, and the URL contains the token.
+        logger.error("Telegram notification failed: %s", type(exc).__name__)
 
 
 # ---------------------------------------------------------------------------

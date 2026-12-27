@@ -7,7 +7,7 @@ snapshots:
       status period. dbt_valid_from / dbt_valid_to bracket the time window during
       which each status was active. dbt_valid_to is NULL for the currently active
       record. Multiple simultaneous disruptions on the same line are collapsed to
-      the most severe (lowest status_severity).
+      the worst one (see line_status_severity).
     columns:
       - name: dbt_scd_id
         description: Surrogate key for this version row (SHA-1 of unique_key + check_cols).
@@ -19,7 +19,7 @@ snapshots:
         tests:
           - not_null
       - name: status_severity
-        description: Numeric severity code; 10 = Good Service, lower = worse.
+        description: Numeric severity code; 10 = Good Service. A label, not a scale.
         tests:
           - not_null
       - name: dbt_valid_from

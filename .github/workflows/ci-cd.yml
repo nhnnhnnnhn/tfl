@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:       # manual run from main: also deploys
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -24,7 +25,41 @@ jobs:
         run: pip install ruff
 
       - name: Run ruff
-        run: ruff check src/ dags/
+        run: ruff check src/ dags/ tests/
+
+  # ---------------------------------------------------------------------------
+  # Tests — Python unit tests, then loader + dbt end to end on a real ClickHouse
+  # ---------------------------------------------------------------------------
+  test:
+    name: Tests (pytest + dbt on ClickHouse)
+    runs-on: ubuntu-latest
+    services:
+      clickhouse:
+        # The plain 26.12 tag has no shell, so --health-cmd cannot run in it.
+        image: clickhouse/clickhouse-server:26.12-ubuntu
+        env:
+          CLICKHOUSE_USER: ci
+          CLICKHOUSE_PASSWORD: ci
+        ports: ["8123:8123"]
+        options: >-
+          --health-cmd "clickhouse-client --user ci --password ci --query 'SELECT 1'"
+          --health-interval 5s --health-retries 20
+    env:
+      CLICKHOUSE_HOST: localhost
+      CLICKHOUSE_USER: ci
+      CLICKHOUSE_PASSWORD: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dbt.txt pytest
+
+      - name: Run tests
+        run: pytest
 
   # ---------------------------------------------------------------------------
   # Build Docker image — verifies the image builds cleanly (no push)
@@ -47,13 +82,13 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ---------------------------------------------------------------------------
-  # Deploy — only on push to main, after both CI jobs pass
+  # Deploy — manual only (Actions → Run workflow on main), after the CI jobs pass
   # ---------------------------------------------------------------------------
   deploy:
     name: Deploy to server
-    needs: [lint, docker-build]
+    needs: [lint, test, docker-build]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
 
     steps:
       - name: Connect to Tailscale

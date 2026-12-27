@@ -1,0 +1,22 @@
+status_severity,description,disruption_level,badness
+0,Special Service,Minor Disruption,2
+1,Closed,Major Disruption,3
+2,Suspended,Major Disruption,3
+3,Part Suspended,Major Disruption,3
+4,Planned Closure,Major Disruption,3
+5,Part Closure,Major Disruption,3
+6,Severe Delays,Major Disruption,3
+7,Reduced Service,Minor Disruption,2
+8,Bus Service,Major Disruption,3
+9,Minor Delays,Minor Disruption,2
+10,Good Service,Good Service,1
+11,Part Closed,Major Disruption,3
+12,Exit Only,Minor Disruption,2
+13,No Step Free Access,Minor Disruption,2
+14,Change of frequency,Minor Disruption,2
+15,Diverted,Minor Disruption,2
+16,Not Running,Not Operating,0
+17,Issues Reported,Minor Disruption,2
+18,No Issues,Good Service,1
+19,Information,Good Service,1
+20,Service Closed,Not Operating,0

@@ -2,64 +2,33 @@ version: 2
 
 models:
   - name: stg_tfl_line_status
-    description: >
-      Staging view over raw_tfl_line_status.
-      One row per (line × status period) per ingestion run — no de-duplication
-      at this layer; line status is a snapshot and every run is intentionally kept.
+    description: One row per line × concurrent status × ingestion run.
     columns:
+      - name: status_key
+        tests: [not_null, unique]
       - name: line_id
-        description: "TfL line identifier, e.g. 'central'"
-        tests:
-          - not_null
-      - name: line_name
-        description: "Human-readable line name, e.g. 'Central'"
-      - name: mode_name
-        description: "Transport mode, e.g. 'tube'"
-      - name: status_severity
-        description: "Numeric severity code (10 = Good Service)"
-      - name: status_severity_description
-        description: "Human-readable severity label"
+        tests: [not_null]
       - name: reason
         description: "Disruption reason text; NULL when no disruption"
-      - name: ingestion_timestamp
-        description: "UTC timestamp when the API call was made"
-        tests:
-          - not_null
-      - name: load_date
-        description: "Calendar date of the ingestion run"
-        tests:
-          - not_null
+      - name: service_date
+        description: "London calendar date of the run"
+        tests: [not_null]
 
   - name: stg_tfl_arrivals
     description: >
-      Staging view over raw_tfl_arrivals.
-      De-duplicated to one row per prediction_id, keeping the most recently
-      ingested version of each prediction.
+      One row per prediction per ingestion run. Snapshots are kept, not collapsed to the
+      latest prediction, because headways compare the trains of one snapshot.
     columns:
+      - name: arrival_key
+        tests: [not_null, unique]
       - name: prediction_id
-        description: "TfL prediction identifier — unique after de-duplication"
-        tests:
-          - not_null
-          - unique
-      - name: vehicle_id
-        description: "Vehicle / train identifier"
-      - name: naptan_id
-        description: "NaPTAN stop point ID"
-        tests:
-          - not_null
-      - name: line_id
-        description: "TfL line identifier"
-      - name: direction
-        description: "'inbound' or 'outbound'"
+        description: "TfL prediction identifier. Not unique; do not use as a key"
       - name: time_to_station_secs
-        description: "Seconds until the vehicle reaches this stop"
+        description: "Seconds until arrival when the snapshot was taken. Not a waiting time"
       - name: expected_arrival
-        description: "Predicted arrival date/time (UTC)"
-      - name: ingestion_timestamp
-        description: "UTC timestamp when the API call was made"
-        tests:
-          - not_null
-      - name: load_date
-        description: "Calendar date of the ingestion run"
-        tests:
-          - not_null
+        description: "Predicted arrival (UTC)"
+      - name: service_date
+        description: "London calendar date of the run"
+        tests: [not_null]
+      - name: hour_of_day
+        description: "London hour of the run (0–23)"

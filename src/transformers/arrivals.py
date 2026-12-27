@@ -32,6 +32,11 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def _parse_utc(value: str | None) -> datetime | None:
+    """Parse TfL's ISO-8601 timestamps, e.g. "2024-01-01T12:34:56Z"."""
+    return datetime.fromisoformat(value) if value else None
+
+
 def transform_arrivals(
     raw: list[dict[str, Any]],
     stop_point_id: str,
@@ -60,8 +65,8 @@ def transform_arrivals(
                 "time_to_station_secs": prediction.get("timeToStation"),
                 "current_location": prediction.get("currentLocation"),
                 "towards": prediction.get("towards"),
-                "expected_arrival": prediction.get("expectedArrival"),
-                "raw_payload": prediction,  # dict; loader wraps with PARSE_JSON
+                "expected_arrival": _parse_utc(prediction.get("expectedArrival")),
+                "raw_payload": prediction,  # dict; the loader serialises it
                 "source_endpoint": f"/StopPoint/{stop_point_id}/Arrivals",
                 "ingestion_timestamp": ts,
                 "load_date": ts.date(),

@@ -1,95 +1,69 @@
 {{
     config(
         materialized='incremental',
-        unique_key=['line_id', 'load_date'],
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert',
+        unique_key=['line_id', 'service_date'],
+        engine='MergeTree()',
+        order_by='(service_date, line_id)'
     )
 }}
 
--- mart_line_reliability.sql
--- Daily reliability metrics per line derived from status snapshots.
--- Grain: (line_id, load_date)
--- Powers: Dashboard 2 → Delay count by day, Reliability score
---         Dashboard 3 → Worst performing lines
+-- Daily reliability per line. Grain: (line_id, service_date)
 --
--- Note: MIN_BY is avoided because Snowflake rejects its internal ORDER BY
--- when the column comes from a CTE. Instead, worst_status uses QUALIFY +
--- ROW_NUMBER() which is the idiomatic Snowflake pattern.
+-- One vote per run (the worst concurrent status), counting only runs in which the
+-- line was meant to operate. Overnight closure is not unreliability.
+-- reliability_score is NULL for a day on which the line never operated.
 
-with disruptions as (
+with snapshots as (
 
-    select * from {{ ref('stg_tfl_line_status') }}
-
-    {% if is_incremental() %}
-    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
-    {% endif %}
+    select *
+    from {{ ref('int_line_status_worst') }}
+    {{ incremental_since('service_date', '1 day') }}
 
 ),
 
--- Pick the single worst-status row per (line, day) using QUALIFY so we can
--- surface a human-readable description without MIN_BY.
-worst_status as (
+reasons as (
 
     select
         line_id,
-        load_date,
-        status_severity_description  as worst_status_description
-    from disruptions
-    qualify row_number() over (
-        partition by line_id, load_date
-        order by status_severity asc          -- lowest severity = worst service
-    ) = 1
+        service_date,
+        arrayStringConcat(arraySort(groupUniqArray(assumeNotNull(reason))), ' | ') as disruption_reasons
+    from {{ ref('int_line_statuses') }}
+    where is_disrupted and reason is not null
+    group by line_id, service_date
 
 ),
 
-daily_per_line as (
+daily as (
 
     select
         line_id,
-        line_name,
-        mode_name,
-        load_date,
-
-        count(*)                                                as total_snapshots,
-
-        sum(case when status_severity < 10 then 1 else 0 end)  as disrupted_snapshots,
-
-        sum(case when status_severity <= 5 then 1 else 0 end)  as severe_snapshots,
-
-        -- Reliability score: % of snapshots showing Good Service (0–100)
-        round(
-            100.0
-            * sum(case when status_severity = 10 then 1 else 0 end)
-            / nullif(count(*), 0)
-        , 1)                                                    as reliability_score,
-
-        min(status_severity)                                    as worst_severity,
-
-        -- LISTAGG with DISTINCT does not allow WITHIN GROUP (ORDER BY) in Snowflake
-        listagg(
-            distinct case when status_severity < 10 then reason else null end,
-            ' | '
-        )                                                       as disruption_reasons
-
-    from disruptions
-    group by line_id, line_name, mode_name, load_date
+        any(line_name)                                         as line_name,
+        any(mode_name)                                         as mode_name,
+        service_date,
+        countIf(disruption_level not in ('Not Operating', 'Unknown')) as operating_snapshots,
+        countIf(is_disrupted)                                  as disrupted_snapshots,
+        countIf(disruption_level = 'Major Disruption')         as severe_snapshots,
+        round(100 * countIf(disruption_level = 'Good Service') / nullIf(operating_snapshots, 0), 1) as reliability_score,
+        argMax(disruption_level, badness)                      as worst_disruption_level,
+        argMax(ifNull(status_severity_description, ''), badness) as worst_status_description
+    from snapshots
+    group by line_id, service_date
 
 )
 
 select
-    p.line_id,
-    p.line_name,
-    p.mode_name,
-    p.load_date,
-    p.total_snapshots,
-    p.disrupted_snapshots,
-    p.severe_snapshots,
-    p.reliability_score,
-    p.worst_severity,
-    ws.worst_status_description,
-    p.disruption_reasons
-from daily_per_line  p
-left join worst_status ws
-    on  p.line_id   = ws.line_id
-    and p.load_date = ws.load_date
-order by p.load_date desc, p.reliability_score asc
+    d.line_id                          as line_id,
+    d.line_name                        as line_name,
+    d.mode_name                        as mode_name,
+    d.service_date                     as service_date,
+    d.operating_snapshots              as operating_snapshots,
+    d.disrupted_snapshots              as disrupted_snapshots,
+    d.severe_snapshots                 as severe_snapshots,
+    d.reliability_score                as reliability_score,
+    d.worst_disruption_level           as worst_disruption_level,
+    d.worst_status_description         as worst_status_description,
+    ifNull(r.disruption_reasons, '')   as disruption_reasons
+from daily d
+left join reasons r
+    on d.line_id = r.line_id and d.service_date = r.service_date

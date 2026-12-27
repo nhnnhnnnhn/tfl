@@ -1,5 +1,5 @@
 name: 'tfl_staging'
-version: '1.0.0'
+version: '2.0.0'
 
 profile: 'tfl_staging'
 
@@ -17,6 +17,16 @@ clean-targets:
 models:
   tfl_staging:
     staging:
-      +materialized: incremental
+      +schema: staging
+    intermediate:
+      +schema: staging
     marts:
-      +materialized: incremental
+      +schema: marts
+
+seeds:
+  tfl_staging:
+    +schema: staging
+
+snapshots:
+  tfl_staging:
+    +schema: staging
