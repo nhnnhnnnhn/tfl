@@ -1,4 +1,5 @@
 httpx>=0.27,<1
 clickhouse-connect>=1.0,<2
+confluent-kafka>=2.6,<3    # `main.py stream` only
 python-dotenv>=1.0,<2
 tenacity>=8.2,<10          # retry with backoff

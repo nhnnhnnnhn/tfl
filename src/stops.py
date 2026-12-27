@@ -1,5 +1,5 @@
 """
-stops.py — Stop points polled for arrivals by the tfl_ingest DAG.
+stops.py — Stop points that `main.py arrivals` polls by default.
 
 The names are checked against tfl_staging/seeds/stations.csv in the test suite, so
 an ID that points at a different station fails CI.

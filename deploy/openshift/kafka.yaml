@@ -1,0 +1,48 @@
+# Topics and login on the existing cluster `platform-kafka`.
+# One broker with a 10 GiB disk: the limits below cap both topics at about 2 GiB. ClickHouse
+# keeps the history, so Kafka only has to cover an outage of ClickHouse.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: tfl-arrivals
+  namespace: data-platform-streaming
+  labels: {strimzi.io/cluster: platform-kafka, app.kubernetes.io/name: tfl}
+spec:
+  partitions: 3
+  replicas: 1
+  config:
+    retention.ms: "86400000"
+    retention.bytes: "536870912"
+    segment.bytes: "67108864"
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: tfl-line-status
+  namespace: data-platform-streaming
+  labels: {strimzi.io/cluster: platform-kafka, app.kubernetes.io/name: tfl}
+spec:
+  partitions: 1
+  replicas: 1
+  config:
+    retention.ms: "86400000"
+    retention.bytes: "134217728"
+    segment.bytes: "67108864"
+---
+# Used by the producer and by ClickHouse. Strimzi writes the password to the Secret `tfl`.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: tfl
+  namespace: data-platform-streaming
+  labels: {strimzi.io/cluster: platform-kafka, app.kubernetes.io/name: tfl}
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource: {type: topic, name: tfl-, patternType: prefix}
+        operations: [Read, Write, Describe]
+      - resource: {type: group, name: tfl-, patternType: prefix}
+        operations: [Read]

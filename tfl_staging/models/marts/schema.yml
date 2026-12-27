@@ -149,3 +149,25 @@ models:
         tests: [not_null]
       - name: longitude
         tests: [not_null]
+
+  - name: mart_live_arrivals
+    description: >
+      Trains due now, from the Kafka feed. Read at query time, so it is as fresh as the feed.
+    columns:
+      - name: line_id
+        tests: [not_null]
+      - name: train_order
+        description: "1 = next train at the platform"
+      - name: headway_secs
+        description: "Predicted gap to the train ahead; 0 for the first train"
+      - name: age_secs
+        description: "Seconds since TfL calculated the prediction"
+
+  - name: mart_live_line_status
+    description: >
+      Worst current status per line, from the Kafka feed.
+    columns:
+      - name: line_id
+        tests: [not_null, unique]
+      - name: disruption_level
+        tests: [not_null]

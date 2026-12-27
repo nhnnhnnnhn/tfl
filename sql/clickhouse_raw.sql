@@ -53,3 +53,63 @@ ENGINE = MergeTree
 PARTITION BY toYYYYMM(load_date)
 ORDER BY (ingestion_timestamp, naptan_id)
 TTL load_date + INTERVAL 90 DAY;
+
+-- Live tables, filled from Kafka by the views in clickhouse_stream.sql. They exist without
+-- Kafka too, because the mart_live_* models read them.
+
+-- One row per prediction per board. A board is all predictions of one line at one station,
+-- and the newest one replaces the others. Replacing: Kafka may deliver a message twice.
+CREATE TABLE IF NOT EXISTS raw.tfl_arrivals_stream
+(
+    line_id          LowCardinality(String),
+    naptan_id        LowCardinality(String),
+    predicted_at     DateTime64(3, 'UTC')     COMMENT 'When TfL calculated the board',
+    platform_name    LowCardinality(String),
+    expected_arrival DateTime('UTC'),
+    vehicle_id       String                   COMMENT 'Empty for DLR, 000 for unidentified trains',
+    destination_name LowCardinality(String),
+    station_name     LowCardinality(String),
+    line_name        LowCardinality(String),
+    mode_name        LowCardinality(String),
+    direction        LowCardinality(String),
+    towards          LowCardinality(String),
+    current_location String,
+    published_at     DateTime64(3, 'UTC')     COMMENT 'When the producer sent the board to Kafka',
+    inserted_at      DateTime64(3, 'UTC') DEFAULT now64(3)
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toDate(predicted_at)
+ORDER BY (line_id, naptan_id, predicted_at, platform_name, expected_arrival, vehicle_id, destination_name)
+TTL toDate(predicted_at) + INTERVAL 14 DAY
+SETTINGS ttl_only_drop_parts = 1;
+
+-- One row per (line × concurrent status) per poll.
+CREATE TABLE IF NOT EXISTS raw.tfl_line_status_stream
+(
+    line_id                     LowCardinality(String),
+    line_name                   LowCardinality(String),
+    mode_name                   LowCardinality(String),
+    status_severity             Int16,
+    status_severity_description LowCardinality(String),
+    reason                      String,
+    published_at                DateTime64(3, 'UTC')
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toDate(published_at)
+ORDER BY (published_at, line_id, status_severity, cityHash64(reason))
+TTL toDate(published_at) + INTERVAL 14 DAY
+SETTINGS ttl_only_drop_parts = 1;
+
+-- Messages that ClickHouse could not parse. Should stay empty.
+CREATE TABLE IF NOT EXISTS raw.tfl_stream_errors
+(
+    topic       LowCardinality(String),
+    partition   UInt64,
+    offset      UInt64,
+    error       String,
+    message     String CODEC(ZSTD(3)),
+    inserted_at DateTime DEFAULT now()
+)
+ENGINE = MergeTree
+ORDER BY (inserted_at, topic)
+TTL inserted_at + INTERVAL 14 DAY;

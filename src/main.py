@@ -3,7 +3,9 @@ main.py — CLI entrypoint for the TfL ingestion service.
 
 Usage:
     python src/main.py line-status
-    python src/main.py arrivals --stop 940GZZLUOXC
+    python src/main.py arrivals                      # the stops in stops.py
+    python src/main.py setup-stream                  # ClickHouse side of the Kafka feed
+    python src/main.py stream                        # runs until stopped
     python src/main.py arrivals --stop 940GZZLUOXC --stop 940GZZLUKSX
 
 Add more sub-commands here as you add new extractors — the pattern is always:
@@ -17,21 +19,35 @@ Exit code is 1 when any part of a pipeline fails, so Airflow retries and alerts.
 import argparse
 import logging
 import os
+import signal
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
+from pathlib import Path
 
 # Ensure src/ is on the path when running as `python src/main.py`
 sys.path.insert(0, os.path.dirname(__file__))
 
 from clickhouse_loader import ClickHouseLoader
-from config import configure_logging, load_clickhouse_config, load_tfl_config
+from config import (
+    ClickHouseConfig,
+    KafkaConfig,
+    configure_logging,
+    load_clickhouse_config,
+    load_kafka_config,
+    load_tfl_config,
+)
 from extractors.arrivals import fetch_arrivals
-from extractors.line_status import fetch_line_status
+from extractors.line_status import DEFAULT_MODES, fetch_line_status
+from notifications import notify_failure
+from stops import ARRIVAL_STOPS
 from tfl_client import TflClient
 from transformers.arrivals import transform_arrivals
 from transformers.line_status import transform_line_status
 
 logger = logging.getLogger(__name__)
+
+SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 
 
 # ---------------------------------------------------------------------------
@@ -73,6 +89,22 @@ def run_arrivals(client: TflClient, loader: ClickHouseLoader, stop_ids: list[str
         raise RuntimeError(f"{len(failed)} of {len(stop_ids)} stops failed: {', '.join(failed)}")
 
 
+def run_setup_stream(ch_cfg: ClickHouseConfig, kafka_cfg: KafkaConfig) -> None:
+    """Create the raw tables, then the Kafka consumers. Changes nothing that exists."""
+    # Connect to `default`: on a new server, `raw` does not exist yet.
+    with ClickHouseLoader(replace(ch_cfg, database="default")) as loader:
+        loader.run_sql_file(SQL_DIR / "clickhouse_raw.sql")
+        loader.run_sql_file(
+            SQL_DIR / "clickhouse_stream.sql",
+            {
+                "brokers": kafka_cfg.bootstrap_servers,
+                "security_protocol": kafka_cfg.security_protocol,
+                "username": kafka_cfg.username,
+                "password": kafka_cfg.password,
+            },
+        )
+
+
 # ---------------------------------------------------------------------------
 # CLI wiring
 # ---------------------------------------------------------------------------
@@ -88,41 +120,77 @@ def build_parser() -> argparse.ArgumentParser:
     ls_parser = subparsers.add_parser("line-status", help="Ingest line status for all modes.")
     ls_parser.add_argument(
         "--modes",
-        default="tube,elizabeth-line,overground,dlr",
-        help="Comma-separated TfL line modes (default: tube,elizabeth-line,overground,dlr)",
+        default=DEFAULT_MODES,
+        help=f"Comma-separated TfL line modes (default: {DEFAULT_MODES})",
     )
 
     # arrivals sub-command
     arr_parser = subparsers.add_parser(
-        "arrivals", help="Ingest live arrivals for one or more stops."
+        "arrivals", help="Ingest live arrivals for the stops in stops.py, or for --stop."
     )
     arr_parser.add_argument(
         "--stop",
         dest="stops",
         action="append",
-        required=True,
         metavar="STOP_POINT_ID",
         help="NaPTAN stop point ID (repeat for multiple stops).",
     )
+
+    # stream sub-command
+    st_parser = subparsers.add_parser(
+        "stream", help="Publish live arrivals and line status to Kafka until stopped."
+    )
+    st_parser.add_argument("--modes", default=DEFAULT_MODES)
+    st_parser.add_argument(
+        "--interval",
+        type=float,
+        default=float(os.getenv("STREAM_INTERVAL_SECS") or 15),
+        help="Seconds between polls (default: STREAM_INTERVAL_SECS or 15).",
+    )
+
+    subparsers.add_parser(
+        "setup-stream", help="Create the ClickHouse tables and views that read from Kafka."
+    )
+
+    # notify-failure sub-command: the last task of each DAG
+    nf_parser = subparsers.add_parser("notify-failure", help="Report a failed DAG run.")
+    nf_parser.add_argument("--dag", required=True)
+    nf_parser.add_argument("--run", required=True)
 
     return parser
 
 
 def main() -> None:
     configure_logging()
-    parser = build_parser()
-    args = parser.parse_args()
+    args = build_parser().parse_args()
 
-    # Load config — fails with a clear message if any env var is missing.
-    tfl_cfg = load_tfl_config()
-    ch_cfg = load_clickhouse_config()
+    if args.command == "notify-failure":
+        notify_failure(args.dag, args.run)
+        sys.exit(1)  # the run did fail, and this task decides its state
 
+    # Config loaders fail with a clear message if any env var is missing.
     try:
-        with TflClient(tfl_cfg) as client, ClickHouseLoader(ch_cfg) as loader:
-            if args.command == "line-status":
-                run_line_status(client, loader, modes=args.modes)
-            elif args.command == "arrivals":
-                run_arrivals(client, loader, stop_ids=args.stops)
+        if args.command == "setup-stream":
+            run_setup_stream(load_clickhouse_config(), load_kafka_config())
+        elif args.command == "stream":
+            # Imported here: only this command needs the Kafka client.
+            from stream import KafkaPublisher, run_stream
+
+            # As PID 1 in a container, Python ignores SIGTERM unless it has a handler.
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+            with TflClient(load_tfl_config()) as client:
+                run_stream(
+                    client, KafkaPublisher(load_kafka_config()), args.modes, args.interval
+                )
+        else:
+            with (
+                TflClient(load_tfl_config()) as client,
+                ClickHouseLoader(load_clickhouse_config()) as loader,
+            ):
+                if args.command == "line-status":
+                    run_line_status(client, loader, modes=args.modes)
+                elif args.command == "arrivals":
+                    run_arrivals(client, loader, stop_ids=args.stops or list(ARRIVAL_STOPS))
     except Exception as exc:
         logger.error("Pipeline failed [%s]: %s", args.command, exc, exc_info=True)
         sys.exit(1)

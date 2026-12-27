@@ -40,6 +40,32 @@ class ClickHouseConfig:
     database: str
 
 
+@dataclass(frozen=True)
+class KafkaConfig:
+    bootstrap_servers: str
+    security_protocol: str
+    username: str
+    password: str
+
+    def client_settings(self) -> dict[str, str | int | bool]:
+        settings: dict[str, str | int | bool] = {
+            "bootstrap.servers": self.bootstrap_servers,
+            "client.id": "tfl-stream",
+            "enable.idempotence": True,
+            "compression.type": "zstd",
+            "linger.ms": 50,
+            "message.timeout.ms": 25_000,
+        }
+        if self.username:
+            settings |= {
+                "security.protocol": self.security_protocol,
+                "sasl.mechanism": "SCRAM-SHA-512",
+                "sasl.username": self.username,
+                "sasl.password": self.password,
+            }
+        return settings
+
+
 def load_tfl_config() -> TflConfig:
     return TflConfig(app_key=_require("TFL_APP_KEY"))
 
@@ -52,6 +78,17 @@ def load_clickhouse_config() -> ClickHouseConfig:
         user=_require("CLICKHOUSE_USER"),
         password=_require("CLICKHOUSE_PASSWORD"),
         database=os.getenv("CLICKHOUSE_RAW_DATABASE", "raw"),
+    )
+
+
+def load_kafka_config() -> KafkaConfig:
+    """No KAFKA_USERNAME means a local broker without authentication."""
+    username = os.getenv("KAFKA_USERNAME", "")
+    return KafkaConfig(
+        bootstrap_servers=_require("KAFKA_BOOTSTRAP_SERVERS"),
+        security_protocol=os.getenv("KAFKA_SECURITY_PROTOCOL") or "SASL_PLAINTEXT",
+        username=username,
+        password=_require("KAFKA_PASSWORD") if username else "",
     )
 
 

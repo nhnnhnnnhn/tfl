@@ -1,7 +1,7 @@
 """
-dags/tfl_dag.py — TfL data pipeline, split into two DAGs:
+TfL data pipeline, two DAGs for Airflow 3. Every task is one pod of the `tfl` image.
 
-  tfl_ingest    — every 15 minutes: TfL API → raw tables, then merge the staging
+  tfl_ingest    — every 15 minutes: TfL API → raw tables, then update the staging
                   tables and record line status changes in the snapshot. The view-based
                   marts (current status, incoming trains, station disruption) read
                   staging, so they are fresh after each run.
@@ -9,41 +9,78 @@ dags/tfl_dag.py — TfL data pipeline, split into two DAGs:
   tfl_transform — hourly, at :10 so it does not start together with an ingest run:
                   check that raw data is fresh, then build and test the other marts.
 
-A new environment needs one `dbt build` first: it loads the seeds and creates the views
-that dbt_snapshot reads.
+The hosted Airflow reads DAGs from the data-platform repository: this file is developed and
+tested in the tfl repository and copied there, so it must not import anything from it.
 """
 
 from __future__ import annotations
 
-import sys
 from datetime import datetime, timedelta
 
-from airflow.models.dag import DAG
-from airflow.operators.bash import BashOperator
+from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
+from airflow.sdk import DAG
+from kubernetes.client import models as k8s
 
-# src/ is bind-mounted at /opt/airflow/src inside the container.
-sys.path.insert(0, "/opt/airflow/src")
-from notifications import on_failure, on_success  # noqa: E402
-from stops import ARRIVAL_STOPS  # noqa: E402
+NAMESPACE = "data-platform-airflow"
+IMAGE = f"image-registry.openshift-image-registry.svc:5000/{NAMESPACE}/tfl:latest"
+# Holds TFL_APP_KEY, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD and, optionally, TELEGRAM_*.
+SECRET = "tfl-credentials"
 
-_STOP_FLAGS = " ".join(f"--stop {sid}" for sid in ARRIVAL_STOPS)
-
-PROJECT_DIR = "/opt/airflow"
-DBT_PROJECT_DIR = f"{PROJECT_DIR}/tfl_staging"
-DBT_FLAGS = (
-    "--profiles-dir $DBT_PROFILES_DIR"
-    " --log-path /tmp/dbt --target-path /tmp/dbt-target"
-)
-
-_default_args = {
-    "owner": "airflow",
+DEFAULT_ARGS = {
+    "owner": "tfl",
     "retries": 2,
     "retry_delay": timedelta(minutes=3),
+    "execution_timeout": timedelta(minutes=12),
 }
 
-# ---------------------------------------------------------------------------
-# DAG 1: ingest — every 15 minutes
-# ---------------------------------------------------------------------------
+
+def tfl_pod(task_id: str, command: str, **kwargs) -> KubernetesPodOperator:
+    """One shell command in the tfl image, as a pod that the restricted-v2 SCC accepts."""
+    return KubernetesPodOperator(
+        task_id=task_id,
+        name=f"tfl-{task_id.replace('_', '-')}",
+        namespace=NAMESPACE,
+        image=IMAGE,
+        image_pull_policy="Always",
+        cmds=["sh", "-ec"],
+        arguments=[command],
+        env_from=[k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=SECRET))],
+        env_vars={
+            "CLICKHOUSE_HOST": "clickhouse-analytics.data-platform-clickhouse.svc",
+            "CLICKHOUSE_PORT": "8123",
+            "CLICKHOUSE_SECURE": "false",
+        },
+        container_resources=k8s.V1ResourceRequirements(
+            requests={"cpu": "100m", "memory": "256Mi"},
+            limits={"cpu": "1", "memory": "768Mi"},
+        ),
+        container_security_context=k8s.V1SecurityContext(
+            allow_privilege_escalation=False,
+            capabilities=k8s.V1Capabilities(drop=["ALL"]),
+            run_as_non_root=True,
+            seccomp_profile=k8s.V1SeccompProfile(type="RuntimeDefault"),
+        ),
+        automount_service_account_token=False,
+        labels={"app.kubernetes.io/name": "tfl"},
+        startup_timeout_seconds=300,
+        **kwargs,
+    )
+
+
+def notify_failure() -> KubernetesPodOperator:
+    """Send a Telegram message when any task fails.
+
+    It is the last task, so it decides the state of the run: the command always exits 1,
+    otherwise a successful message would turn a failed run green.
+    """
+    return tfl_pod(
+        "notify_failure",
+        "python src/main.py notify-failure --dag '{{ dag.dag_id }}' --run '{{ run_id }}'",
+        trigger_rule="one_failed",
+        retries=0,
+    )
+
+
 with DAG(
     dag_id="tfl_ingest",
     description="Fetch TfL API → raw + refresh staging tables.",
@@ -51,41 +88,21 @@ with DAG(
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
-    default_args=_default_args,
-    tags=["tfl", "portfolio"],
-    on_success_callback=on_success,
-    on_failure_callback=on_failure,
+    default_args=DEFAULT_ARGS,
+    tags=["tfl"],
 ) as ingest_dag:
-
-    ingest_line_status = BashOperator(
-        task_id="ingest_line_status",
-        bash_command=f"cd {PROJECT_DIR} && python src/main.py line-status",
+    ingest = [
+        tfl_pod("ingest_line_status", "python src/main.py line-status"),
+        tfl_pod("ingest_arrivals", "python src/main.py arrivals"),
+    ]
+    # The snapshot reads the rows that the staging run has just added.
+    refresh = tfl_pod(
+        "dbt_staging_snapshot", "cd tfl_staging && dbt run -s staging && dbt snapshot"
     )
+    ingest >> refresh
+    [*ingest, refresh] >> notify_failure()
 
-    ingest_arrivals = BashOperator(
-        task_id="ingest_arrivals",
-        bash_command=f"cd {PROJECT_DIR} && python src/main.py arrivals {_STOP_FLAGS}",
-    )
 
-    dbt_refresh_staging = BashOperator(
-        task_id="dbt_refresh_staging",
-        bash_command=(
-            f"cd {DBT_PROJECT_DIR} && dbt run -s staging {DBT_FLAGS}"
-        ),
-    )
-
-    # SCD Type 2 snapshot — detects status changes and closes/opens records.
-    # Runs after staging so it sees the freshly merged rows.
-    dbt_snapshot = BashOperator(
-        task_id="dbt_snapshot",
-        bash_command=f"cd {DBT_PROJECT_DIR} && dbt snapshot {DBT_FLAGS}",
-    )
-
-    [ingest_line_status, ingest_arrivals] >> dbt_refresh_staging >> dbt_snapshot
-
-# ---------------------------------------------------------------------------
-# DAG 2: transform — every hour
-# ---------------------------------------------------------------------------
 with DAG(
     dag_id="tfl_transform",
     description="Freshness check, then incremental dbt mart build + tests (hourly).",
@@ -93,24 +110,14 @@ with DAG(
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
-    default_args=_default_args,
-    tags=["tfl", "portfolio"],
-    on_success_callback=on_success,
-    on_failure_callback=on_failure,
+    default_args=DEFAULT_ARGS,
+    tags=["tfl"],
 ) as transform_dag:
-
-    dbt_source_freshness = BashOperator(
-        task_id="dbt_source_freshness",
-        bash_command=f"cd {DBT_PROJECT_DIR} && dbt source freshness {DBT_FLAGS}",
-    )
-
+    freshness = tfl_pod("dbt_source_freshness", "cd tfl_staging && dbt source freshness")
     # `build` tests each model before the models that depend on it. Unit tests run in CI.
-    dbt_build = BashOperator(
-        task_id="dbt_build",
-        bash_command=(
-            f"cd {DBT_PROJECT_DIR} && dbt build -s intermediate marts"
-            f" --exclude-resource-type unit_test {DBT_FLAGS}"
-        ),
+    build = tfl_pod(
+        "dbt_build",
+        "cd tfl_staging && dbt build -s intermediate marts --exclude-resource-type unit_test",
     )
-
-    dbt_source_freshness >> dbt_build
+    freshness >> build
+    [freshness, build] >> notify_failure()
