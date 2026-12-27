@@ -212,3 +212,42 @@ def test_incoming_trains_count_down_from_now(ch):
     )
     assert vehicle == "due"
     assert 9 < minutes <= 10
+
+
+def test_live_arrivals_show_only_the_newest_board(ch):
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def board(age_secs, *due_mins):
+        at = now - timedelta(seconds=age_secs)
+        return [
+            ["victoria", "940GZZLUVIC", at, "Northbound", now + timedelta(minutes=m), "000", at]
+            for m in due_mins
+        ]
+
+    columns = ["line_id", "naptan_id", "predicted_at", "platform_name", "expected_arrival",
+               "vehicle_id", "published_at"]
+    newest = board(20, 2, 5, 11)
+    # The older board has a train that has disappeared since; the newest one came twice.
+    for batch in (board(60, 2, 5, 8, 11), newest, newest):
+        ch.insert("it_raw.tfl_arrivals_stream", batch, column_names=columns)
+    assert rows(ch, """
+        select train_order, headway_secs from it_marts.mart_live_arrivals order by train_order
+    """) == [(1, 0), (2, 180), (3, 360)]
+
+
+def test_live_line_status_is_the_worst_of_the_newest_poll(ch):
+    now = datetime.now(timezone.utc)
+    ch.insert(
+        "it_raw.tfl_line_status_stream",
+        [
+            ["victoria", 6, "Severe Delays", "Train fault", now - timedelta(minutes=2)],
+            ["victoria", 10, "Good Service", "", now],
+            ["victoria", 9, "Minor Delays", "Signal", now],
+        ],
+        column_names=["line_id", "status_severity", "status_severity_description", "reason",
+                      "published_at"],
+    )
+    assert rows(ch, """
+        select line_id, status_severity_description, disruption_level
+        from it_marts.mart_live_line_status
+    """) == [("victoria", "Minor Delays", "Minor Disruption")]

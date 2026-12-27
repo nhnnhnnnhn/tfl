@@ -1,11 +1,10 @@
-name: CI / CD
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:       # manual run from main: also deploys
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -62,7 +61,28 @@ jobs:
         run: pytest
 
   # ---------------------------------------------------------------------------
-  # Build Docker image — verifies the image builds cleanly (no push)
+  # DAG — load it with the Airflow version of the cluster
+  # ---------------------------------------------------------------------------
+  dag:
+    name: DAG (Airflow 3.2.2)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Airflow
+        run: >
+          pip install apache-airflow==3.2.2 apache-airflow-providers-cncf-kubernetes pytest
+          -c https://raw.githubusercontent.com/apache/airflow/constraints-3.2.2/constraints-3.12.txt
+
+      - name: Test the DAG file
+        run: pytest tests/test_dags.py
+
+  # ---------------------------------------------------------------------------
+  # Image — build it, then run it the way OpenShift does. The cluster builds its own copy.
   # ---------------------------------------------------------------------------
   docker-build:
     name: Docker build check
@@ -73,40 +93,17 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build image (cache only, no push)
+      - name: Build image (no push)
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: false
+          load: true
+          tags: tfl
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ---------------------------------------------------------------------------
-  # Deploy — manual only (Actions → Run workflow on main), after the CI jobs pass
-  # ---------------------------------------------------------------------------
-  deploy:
-    name: Deploy to server
-    needs: [lint, test, docker-build]
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
-
-    steps:
-      - name: Connect to Tailscale
-        uses: tailscale/github-action@v3
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:ci
-
-      - name: SSH and deploy
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          script: |
-            set -euo pipefail
-            cd ${{ secrets.DEPLOY_PATH }}
-            git pull origin main
-            docker compose up --build -d
-            docker image prune -f
+      - name: Run with a random UID and a read-only root
+        run: >
+          docker run --rm --network none --user 1000660000:0 --read-only --tmpfs /tmp --cap-drop ALL
+          -e CLICKHOUSE_HOST=x -e CLICKHOUSE_USER=x -e CLICKHOUSE_PASSWORD=x
+          tfl sh -ec 'python src/main.py stream --help && cd tfl_staging && dbt parse'

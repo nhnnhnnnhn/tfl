@@ -11,6 +11,9 @@ clickhouse_loader.py — Insert flat row dicts into the ClickHouse raw database.
 
 import json
 import logging
+import re
+from pathlib import Path
+from string import Template
 from typing import Any
 
 import clickhouse_connect
@@ -24,6 +27,11 @@ def _serialize(value: Any) -> Any:
     if isinstance(value, (dict, list)):
         return json.dumps(value, ensure_ascii=False)
     return value
+
+
+def split_statements(sql: str) -> list[str]:
+    """Split a file of plain DDL. Comments go first, because they may contain semicolons."""
+    return [s for s in re.sub(r"--.*", "", sql).split(";") if s.strip()]
 
 
 class ClickHouseLoader:
@@ -55,6 +63,15 @@ class ClickHouseLoader:
 
         logger.info("Loaded %d rows into %s", len(rows), table)
         return len(rows)
+
+    def run_sql_file(self, path: Path, values: dict[str, str] | None = None) -> None:
+        """Run each statement of *path*, with ${name} replaced by an escaped value."""
+        escaped = {
+            k: v.replace("\\", "\\\\").replace("'", "\\'") for k, v in (values or {}).items()
+        }
+        for statement in split_statements(path.read_text()):
+            self._client.command(Template(statement).substitute(escaped))
+        logger.info("Ran %s", path.name)
 
     def close(self) -> None:
         self._client.close()

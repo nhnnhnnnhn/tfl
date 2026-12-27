@@ -21,3 +21,12 @@ sources:
           One row per arrival prediction per ingestion run. All rows of a run share
           one ingestion_timestamp, so a run is a complete snapshot of each stop.
           No freshness check: there are no predictions while the network is closed at night.
+
+      - name: tfl_arrivals_stream
+        description: >
+          Live predictions, filled from Kafka. One row per prediction per board; a board is
+          all predictions of one line at one station. Empty where streaming is not set up.
+
+      - name: tfl_line_status_stream
+        description: >
+          Live line status, filled from Kafka every minute. One row per (line × status) per poll.

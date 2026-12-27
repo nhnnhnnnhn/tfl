@@ -49,20 +49,7 @@ CLICKHOUSE_HOST=localhost CLICKHOUSE_USER=... CLICKHOUSE_PASSWORD=... pytest
 
 `tests/integration` runs the DDL, the real loader and `dbt build` on a real ClickHouse. It creates and drops the databases `it_raw`, `it_staging`, `it_marts`.
 
-## Docker (full stack)
-
-```bash
-# First-time setup
-docker compose build
-docker compose up -d postgres
-docker compose up airflow-init      # runs db upgrade + creates admin user, then exits
-
-# Start the stack
-docker compose up -d airflow-webserver airflow-scheduler
-
-# Airflow UI: http://localhost:8080
-# Credentials: admin / value of AIRFLOW_ADMIN_PASSWORD in .env
-```
+`tests/test_dags.py` needs Airflow 3.2.2 (see the `dag` job in CI) and is skipped without it.
 
 ## Linting
 
@@ -73,16 +60,11 @@ ruff check src/ dags/ tests/
 
 CI runs this automatically on every push and PR.
 
-## CI / CD
+## CI and deployment
 
-`.github/workflows/ci-cd.yml` runs on every push/PR to `main`:
-1. **lint** — ruff
-2. **test** — pytest with a ClickHouse service container
-3. **docker-build** — builds the image without pushing
+`.github/workflows/ci-cd.yml` runs on every push/PR to `main`: ruff, pytest with a ClickHouse container, the DAG file on Airflow 3.2.2, and an image build that is run with a random UID.
 
-**deploy** runs only when the workflow is started by hand on `main` (`workflow_dispatch`): SSH over Tailscale, `git pull`, `docker compose up --build -d`.
-
-Required GitHub Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`.
+CI deploys nothing. Production is an existing OpenShift cluster with Airflow, Kafka and ClickHouse; `deploy/openshift/README.md` has the steps. The hosted Airflow reads DAGs from the `data-platform` repository, so `dags/tfl_dag.py` is copied there and must not import from this one.
 
 ## Environment
 
@@ -90,17 +72,25 @@ Copy `.env.example` → `.env` and fill in values. `config.py` calls `load_doten
 
 Required variables: `TFL_APP_KEY`, `CLICKHOUSE_HOST`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`. Optional: `CLICKHOUSE_DBT_USER` and `CLICKHOUSE_DBT_PASSWORD` (a separate dbt user; empty means the same user), `CLICKHOUSE_PORT` (8123), `CLICKHOUSE_SECURE` (false), `CLICKHOUSE_RAW_DATABASE` (raw), `DBT_TARGET`.
 
-Docker-only: `AIRFLOW_SECRET_KEY`, `AIRFLOW_ADMIN_PASSWORD`.
+Live feed only: `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`; optional `KAFKA_SECURITY_PROTOCOL` (SASL_PLAINTEXT), `STREAM_INTERVAL_SECS` (15).
 
-Optional: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` — if set, Airflow DAG success/failure callbacks send a Telegram message.
+Optional: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` — if set, the `notify_failure` task sends a Telegram message.
 
 ## ClickHouse setup (one-time)
 
-`sql/clickhouse_raw.sql` creates the three databases and the raw tables; it is safe to run again. The local container (`docker compose --profile local up -d clickhouse`) runs it on first start. Production is an existing ClickHouse on OpenShift, reached over its HTTPS Route (`CLICKHOUSE_PORT=443`, `CLICKHOUSE_SECURE=true`).
+`sql/clickhouse_raw.sql` creates the three databases and the raw tables; it is safe to run again. The local container (`docker compose up -d clickhouse`) runs it on first start. Production is an existing ClickHouse on OpenShift: port 8123 of its Service inside the cluster, its HTTPS Route outside (`CLICKHOUSE_PORT=443`, `CLICKHOUSE_SECURE=true`).
 
 ## Architecture
 
-**Full pipeline:** TfL API → raw → staging → marts → Power BI
+**History:** TfL API → raw → staging → marts → Power BI, scheduled by Airflow.
+**Live:** TfL API → `stream` → Kafka → `raw.*_stream` → `mart_live_*` views, always running.
+
+### Live feed
+
+- `src/stream.py` polls `/Mode/{modes}/Arrivals?count=-1` and publishes one message per board (line × station) when its `timestamp` is newer than the last one sent. Boards replace each other whole, because vehicle ids are missing (DLR) or shared (`000`).
+- `sql/clickhouse_raw.sql` has the target tables; `sql/clickhouse_stream.sql` has the Kafka tables and materialized views. `main.py setup-stream` runs both; it is the init container of the Deployment.
+- Unreadable messages go to `raw.tfl_stream_errors`.
+- TfL's caches are the limit on freshness (30–90 s), so polling faster than about 15 s gains little.
 
 ### Orchestration — two DAGs
 
@@ -109,10 +99,10 @@ Optional: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` — if set, Airflow DAG succe
 **`tfl_ingest` (every 15 minutes)**
 ```
 ingest_line_status ──┐
-                     ├──► dbt_refresh_staging ──► dbt_snapshot
+                     ├──► dbt_staging_snapshot
 ingest_arrivals    ──┘
 ```
-The view-based marts (`mart_current_line_status`, `mart_station_disruption`, `mart_incoming_trains`) read staging, so they are fresh after each run. `dbt_snapshot` reads views created by `dbt build`, hence the one-time build in a new environment.
+The view-based marts (`mart_current_line_status`, `mart_station_disruption`, `mart_incoming_trains`) read staging, so they are fresh after each run. `dbt snapshot` reads views created by `dbt build`, hence the one-time build in a new environment.
 
 **`tfl_transform` (hourly at :10)**
 ```
@@ -125,8 +115,8 @@ dbt_source_freshness ──► dbt_build (-s intermediate marts)
 - **`extractors/`**: One file per TfL endpoint. Each `fetch_*` returns the raw `list[dict]` unchanged.
 - **`transformers/`**: One file per dataset. Each `transform_*` returns flat row dicts with four mandatory metadata columns: `ingestion_timestamp`, `load_date`, `source_endpoint`, `raw_payload`. Pass `dict`/`list` values as-is — never call `json.dumps` in transformers.
 - **`clickhouse_loader.py` — `ClickHouseLoader`**: one INSERT per `insert_rows` call, over HTTP. Pass a whole run's rows at once; many small inserts create many small parts.
-- **`stops.py`**: stops polled for arrivals. A test checks the names against `stations.csv`.
-- **`notifications.py`**: Telegram `on_success` / `on_failure` callbacks for Airflow DAGs. Silently no-ops if credentials are missing.
+- **`stops.py`**: stops that `arrivals` polls by default. A test checks the names against `stations.csv`.
+- **`notifications.py`**: Telegram message of the `notify_failure` task. Does nothing if credentials are missing.
 - **`config.py`**: Frozen dataclasses loaded from env vars. Import-time `load_dotenv()`.
 
 ### dbt layer (`tfl_staging/`)
@@ -144,6 +134,7 @@ dbt_source_freshness ──► dbt_build (-s intermediate marts)
 | `mart_line_consistency` | (line_id, service_date) | incremental |
 | `mart_arrivals_by_station` | (naptan_id, service_date, hour_of_day) | incremental |
 | `mart_arrivals_by_line` | (line_id, service_date, hour_of_day) | incremental |
+| `mart_live_arrivals`, `mart_live_line_status` | train at a platform, line_id | view on the live feed |
 | `mart_current_line_status` | line_id | view |
 | `mart_incoming_trains` | arrival_key | view |
 | `mart_station_disruption` | naptan_id | view |
@@ -152,11 +143,9 @@ dbt_source_freshness ──► dbt_build (-s intermediate marts)
 
 **Snapshot**: `snap_tfl_line_status`, SCD Type 2 of each line's worst status (`check` strategy).
 
-### Docker (`Dockerfile`, `docker-compose.yml`)
+### Image (`Dockerfile`)
 
-- Single image based on `apache/airflow:2.10.5`; dbt is in its own virtualenv (`requirements-dbt.txt`).
-- `DBT_PROFILES_DIR` points at `tfl_staging/`, whose `profiles.yml` reads credentials from the environment.
-- `src/`, `tfl_staging/`, and `dags/` are bind-mounted read-only — code changes don't require a rebuild (only dependency changes do).
+One image without Airflow: `src/`, `sql/`, `tfl_staging/`, and dbt in its own virtualenv. Airflow runs it with `KubernetesPodOperator`, the Deployment `tfl-stream` runs it for the live feed. It must work with a random UID and write only to `/tmp`.
 
 ## Key conventions
 
@@ -178,4 +167,4 @@ dbt_source_freshness ──► dbt_build (-s intermediate marts)
 3. `sql/clickhouse_raw.sql` — new `CREATE TABLE IF NOT EXISTS`, `ORDER BY` starting with `ingestion_timestamp`
 4. `src/main.py` — new sub-command wired to extractor + transformer + `loader.insert_rows("<table>", rows)`
 5. `tfl_staging/models/staging/<name>.sql` + `models/marts/<name>.sql` — dbt models with tests
-6. `dags/tfl_dag.py` — add a new `BashOperator` to `tfl_ingest` upstream of `dbt_refresh_staging`
+6. `dags/tfl_dag.py` — add a `tfl_pod` to the `ingest` list of `tfl_ingest`

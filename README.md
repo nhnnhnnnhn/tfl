@@ -1,6 +1,6 @@
 # TfL Data Pipeline
 
-A portfolio-quality end-to-end data pipeline that fetches live data from the [TfL Unified API](https://api.tfl.gov.uk), loads it into ClickHouse, transforms it with dbt, orchestrates everything with Airflow, and visualises it in Power BI.
+A portfolio-quality end-to-end data pipeline that fetches live data from the [TfL Unified API](https://api.tfl.gov.uk), streams it through Kafka into ClickHouse, builds the history with dbt and Airflow, and visualises it in Power BI.
 
 ## Pipeline overview
 
@@ -25,6 +25,7 @@ subgraph I["EXTRACT & LOAD"]
 end
 
 subgraph W["DATA WAREHOUSE · ClickHouse"]
+    K["📨 Kafka topics"]
     C["📥 raw database"]
     D["🔧 dbt Models\n(STAGING → MARTS)"]
 end
@@ -38,7 +39,9 @@ subgraph O["ORCHESTRATION"]
 end
 
 A -->|"Extract"| B
-B -->|"Load"| C
+B -->|"Live feed, all the time"| K
+K -->|"Kafka engine + views"| C
+B -->|"Snapshot, every 15 min"| C
 C -->|"Transform\n(in-warehouse)"| D
 D -->|"Serve"| E
 
@@ -49,6 +52,7 @@ F -.-> D
 class A source
 class B ingest
 class C storage
+class K storage
 class D transform
 class E serve
 class F orchestration
@@ -61,11 +65,12 @@ class F orchestration
 | Layer | Technology |
 |---|---|
 | Ingestion | Python 3.12 · httpx · clickhouse-connect |
+| Live feed | Kafka 4.3 (Strimzi), read by ClickHouse itself |
 | Warehouse | ClickHouse 26.12 (databases `raw`, `staging`, `marts`), self-hosted on OpenShift |
 | Transform | dbt 1.12 (dbt-clickhouse) |
-| Orchestration | Apache Airflow 2.10 (Docker · LocalExecutor) |
+| Orchestration | Apache Airflow 3.2 (KubernetesExecutor); every task is a pod of the `tfl` image |
 | Visualisation | Power BI |
-| CI / CD | GitHub Actions; manual SSH deploy via Tailscale |
+| CI / CD | GitHub Actions; the image is built on the cluster |
 
 ---
 
@@ -110,7 +115,7 @@ Get a free TfL API key at <https://api-portal.tfl.gov.uk/>.
 Local container (creates the databases and tables on first start):
 
 ```bash
-docker compose --profile local up -d clickhouse
+docker compose up -d clickhouse
 ```
 
 On an existing server, run [`sql/clickhouse_raw.sql`](sql/clickhouse_raw.sql) once; it is safe to run again.
@@ -144,19 +149,26 @@ CLICKHOUSE_HOST=localhost pytest          # without CLICKHOUSE_HOST only the uni
 
 ---
 
-## Running with Docker (full stack)
+## Running on OpenShift
 
-```bash
-# First-time setup
-docker compose build
-docker compose up -d postgres
-docker compose up airflow-init
+See [`deploy/openshift/README.md`](deploy/openshift/README.md).
 
-# Start Airflow
-docker compose up -d airflow-webserver airflow-scheduler
+---
+
+## Live feed
+
+```
+TfL API ──► tfl-stream ──► Kafka ──► ClickHouse raw.*_stream ──► marts.mart_live_*
 ```
 
-Airflow UI: <http://localhost:8080> — credentials: `admin` / value of `AIRFLOW_ADMIN_PASSWORD` in `.env`.
+`python src/main.py stream` asks TfL for every prediction of the network every 15 seconds
+(`STREAM_INTERVAL_SECS`) and publishes the boards that TfL has recalculated. A board is all
+predictions of one line at one station. ClickHouse reads the topics itself, and the `mart_live_*`
+views read the newest board, so nothing has to be scheduled.
+
+TfL is the limit: its caches hold a response for up to a minute, so predictions are typically 30 to
+90 seconds old when they arrive (measured on 27 December 2026). Its SignalR push feed accepted a
+subscription that day but sent nothing. `age_secs` in `mart_live_arrivals` shows the real age.
 
 ---
 
@@ -167,7 +179,7 @@ Two Airflow DAGs run on different schedules:
 **`tfl_ingest` — every 15 minutes**
 ```
 ingest_line_status ──┐
-                     ├──► dbt_refresh_staging ──► dbt_snapshot
+                     ├──► dbt_staging_snapshot
 ingest_arrivals    ──┘
 ```
 
@@ -204,6 +216,8 @@ dbt_source_freshness ──► dbt_build (-s intermediate marts)
 | `mart_current_line_status` | line | view |
 | `mart_incoming_trains` | prediction | view |
 | `mart_station_disruption` | station | view |
+| `mart_live_arrivals` | train due at a platform | view on the live feed |
+| `mart_live_line_status` | line | view on the live feed |
 | `mart_line_disruptions` | line × run × status | incremental |
 | `mart_line_reliability` | line × day | incremental |
 | `mart_line_consistency` | line × day | incremental |
@@ -231,19 +245,21 @@ dbt_source_freshness ──► dbt_build (-s intermediate marts)
 | `CLICKHOUSE_USER` / `CLICKHOUSE_PASSWORD` | ✅ | Ingestion user |
 | `CLICKHOUSE_DBT_USER` / `CLICKHOUSE_DBT_PASSWORD` | — | Separate dbt user; empty means the user above |
 | `DBT_TARGET` | Optional | `prod` writes to `staging` and `marts`; `dev` adds the `DBT_DEV_SCHEMA` prefix |
-| `AIRFLOW_SECRET_KEY` | Docker only | Airflow webserver secret key |
-| `AIRFLOW_ADMIN_PASSWORD` | Docker only | Admin UI password |
-| `TELEGRAM_BOT_TOKEN` | Optional | DAG success/failure notifications |
+| `KAFKA_BOOTSTRAP_SERVERS` | for the live feed | Kafka brokers |
+| `KAFKA_USERNAME` / `KAFKA_PASSWORD` | for the live feed | SCRAM-SHA-512 login |
+| `STREAM_INTERVAL_SECS` | Optional | Seconds between polls, default `15` |
+| `TELEGRAM_BOT_TOKEN` | Optional | Message when a DAG run fails |
 | `TELEGRAM_CHAT_ID` | Optional | Telegram chat to notify |
 | `LOG_LEVEL` | Optional | `DEBUG` / `INFO` (default) / `WARNING` / `ERROR` |
 
 ---
 
-## CI / CD
+## CI
 
 Every push and PR to `main` runs:
 1. **lint** — `ruff check src/ dags/ tests/`
 2. **test** — unit tests, then loader and dbt end to end on a ClickHouse container
-3. **docker-build** — builds the image (no push)
+3. **dag** — loads the DAG file with Airflow 3.2.2
+4. **docker-build** — builds the image and runs it with a random UID, as OpenShift does
 
-**deploy** is manual: Actions → *CI / CD* → *Run workflow* on `main`. It connects over Tailscale and runs `git pull && docker compose up --build -d`.
+Nothing is deployed from CI: see [`deploy/openshift/README.md`](deploy/openshift/README.md).

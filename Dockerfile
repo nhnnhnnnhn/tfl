@@ -1,15 +1,27 @@
-FROM apache/airflow:2.10.5
+# The image of every TfL task: ingestion code plus dbt. It holds no Airflow; the DAG runs it
+# with KubernetesPodOperator. OpenShift starts it with a random UID, so nothing here may
+# depend on a user name or write outside /tmp.
+FROM python:3.12-slim
 
-USER airflow
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
+    DBT_PROFILES_DIR=/opt/tfl/tfl_staging \
+    DBT_TARGET=prod \
+    DBT_TARGET_PATH=/tmp/dbt-target \
+    DBT_LOG_PATH=/tmp/dbt-logs \
+    DBT_SEND_ANONYMOUS_USAGE_STATS=false
 
-# dbt lives in its own virtualenv so its dependencies cannot clash with Airflow's.
-COPY requirements-dbt.txt /tmp/requirements-dbt.txt
-RUN python -m venv /home/airflow/dbt-venv \
-    && /home/airflow/dbt-venv/bin/pip install --no-cache-dir -r /tmp/requirements-dbt.txt \
-    && ln -s /home/airflow/dbt-venv/bin/dbt /home/airflow/.local/bin/dbt
+WORKDIR /opt/tfl
 
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+COPY requirements.txt requirements-dbt.txt ./
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m venv /opt/dbt-venv \
+    && /opt/dbt-venv/bin/pip install --no-cache-dir -r requirements-dbt.txt \
+    && ln -s /opt/dbt-venv/bin/dbt /usr/local/bin/dbt
 
-# src/, dags/ and tfl_staging/ are bind-mounted at runtime (see docker-compose.yml)
-# so no COPY is needed for project code. dbt reads tfl_staging/profiles.yml.
+COPY src/ src/
+COPY sql/ sql/
+COPY tfl_staging/ tfl_staging/
+
+USER 1001

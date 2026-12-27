@@ -1,0 +1,49 @@
+# Builds the tfl image inside the cluster, in Airflow's namespace. The streaming namespace
+# may pull it through the RoleBinding below.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: tfl
+  namespace: data-platform-airflow
+  labels: {app.kubernetes.io/name: tfl}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: tfl
+  namespace: data-platform-airflow
+  labels: {app.kubernetes.io/name: tfl}
+spec:
+  runPolicy: Serial
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2
+  source:
+    type: Git
+    git:
+      uri: https://github.com/nhnnhnnnhn/tfl.git
+      ref: main
+  strategy:
+    type: Docker
+    dockerStrategy: {}
+  output:
+    to:
+      kind: ImageStreamTag
+      name: tfl:latest
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tfl-image-puller-streaming
+  namespace: data-platform-airflow
+  labels: {app.kubernetes.io/name: tfl}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:image-puller
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: system:serviceaccounts:data-platform-streaming
