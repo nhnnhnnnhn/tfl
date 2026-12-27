@@ -1,63 +1,41 @@
 {{
     config(
         materialized='incremental',
-        unique_key=['line_id', 'load_date', 'hour_of_day'],
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert',
+        unique_key=['line_id', 'service_date', 'hour_of_day'],
+        engine='MergeTree()',
+        order_by='(service_date, line_id, hour_of_day)'
     )
 }}
 
--- mart_arrivals_by_line.sql
--- Wait-time statistics aggregated per line per day per hour.
--- Grain: (line_id, load_date, hour_of_day)
--- Powers: Dashboard 2 → Avg wait time by line
---         Dashboard 3 → Heatmap delay (line dimension)
+-- Predicted headway per line per London hour.
+-- Grain: (line_id, service_date, hour_of_day)
+--
+-- expected_wait_mins is the mean wait of a passenger who turns up at random:
+-- sum(h²) / (2 · sum(h)). Uneven gaps raise it even if the average gap is unchanged.
 
-with arrivals as (
+with headways as (
 
-    select * from {{ ref('stg_tfl_arrivals') }}
-
-    {% if is_incremental() %}
-    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
-    {% endif %}
-
-),
-
-by_line_hour as (
-
-    select
-        line_id,
-        line_name,
-        load_date,
-        hour(ingestion_timestamp)                             as hour_of_day,
-        dayofweek(ingestion_timestamp)                        as day_of_week,   -- 0=Sun … 6=Sat
-        dayname(ingestion_timestamp)                          as day_name,
-
-        -- Peak hours: 07-09 and 17-19 weekdays
-        case
-            when dayofweek(ingestion_timestamp) in (0, 6)   then 'Weekend'
-            when hour(ingestion_timestamp) between 7 and 9   then 'AM Peak'
-            when hour(ingestion_timestamp) between 17 and 19 then 'PM Peak'
-            else 'Off-Peak'
-        end                                                   as period_type,
-
-        count(*)                                              as total_predictions,
-        count(distinct naptan_id)                             as stations_count,
-
-        round(avg(time_to_station_secs) / 60.0, 1)           as avg_wait_mins,
-        round(min(time_to_station_secs) / 60.0, 1)           as min_wait_mins,
-        round(max(time_to_station_secs) / 60.0, 1)           as max_wait_mins,
-        round(stddev(time_to_station_secs) / 60.0, 1)        as stddev_wait_mins
-
-    from arrivals
-    group by
-        line_id,
-        line_name,
-        load_date,
-        hour(ingestion_timestamp),
-        dayofweek(ingestion_timestamp),
-        dayname(ingestion_timestamp)
+    select *
+    from {{ ref('int_headways') }}
+    {{ incremental_since('service_date', '1 day') }}
 
 )
 
-select * from by_line_hour
-order by load_date desc, line_id, hour_of_day
+select
+    line_id,
+    any(line_name)                                             as line_name,
+    service_date,
+    hour_of_day,
+    {{ day_of_week('service_date') }}                          as day_of_week,
+    dateName('weekday', service_date)                          as day_name,
+    {{ period_type('service_date', 'hour_of_day') }}           as period_type,
+    count(line_headway_secs)                                   as headways_count,
+    uniqExact(naptan_id)                                       as stations_count,
+    round(avg(line_headway_secs) / 60, 1)                      as avg_headway_mins,
+    round(min(line_headway_secs) / 60, 1)                      as min_headway_mins,
+    round(max(line_headway_secs) / 60, 1)                      as max_headway_mins,
+    round(sum(pow(line_headway_secs, 2)) / (2 * sum(line_headway_secs)) / 60, 1) as expected_wait_mins
+from headways
+where line_headway_secs is not null
+group by line_id, service_date, hour_of_day

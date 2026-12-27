@@ -1,92 +1,65 @@
 {{ config(materialized='view') }}
 
--- mart_station_disruption.sql
--- Joins each station to its current line disruption status.
--- Grain: one row per station — aggregated up from the station-line level.
--- Powers: Dashboard 1 → Map visual (colour each station dot by worst disruption)
+-- Each station with the worst current status of its lines, for the map.
+-- Grain: naptan_id
 --
--- Why this model exists:
---   stations.lines is a comma-separated string ("Bakerloo, Central, Victoria").
---   mart_current_line_status is one row per line_name.
---   Power BI cannot JOIN these directly, so we normalise here in Snowflake
---   using SPLIT_TO_TABLE, then aggregate back to station grain for the map.
+-- stations.lines is a comma-separated string and also lists bus routes, which have
+-- no line status. Those are left out of the result; a station with no known line
+-- at all is 'Unknown', never 'Good Service'.
 
-with station_line_bridge as (
+with station_lines as (
 
-    -- Explode the comma-separated lines string into one row per (station, line).
     select
-        s.naptan_id,
-        s.station_name,
-        s.latitude,
-        s.longitude,
-        s.fare_zone,
-        s.borough,
-        s.modes,
-        trim(ln.value)  as line_name     -- individual line name after split
-    from {{ ref('stations') }} s,
-    lateral split_to_table(s.lines, ',') ln
-    where s.latitude  is not null
-      and s.longitude is not null
+        naptan_id, station_name, latitude, longitude, fare_zone, borough, modes,
+        trim(arrayJoin(splitByChar(',', assumeNotNull(lines)))) as line_name
+    from {{ ref('stations') }}
+    where latitude is not null and longitude is not null
 
 ),
 
-station_with_status as (
+statuses as (
 
-    -- Attach the current disruption status of each line.
     select
-        b.naptan_id,
-        b.station_name,
-        b.latitude,
-        b.longitude,
-        b.fare_zone,
-        b.borough,
-        b.modes,
-        b.line_name,
-        coalesce(ls.disruption_level, 'Unknown')          as disruption_level,
-        coalesce(ls.status_severity, 10)                  as status_severity,
-        coalesce(ls.status_severity_description, 'No data') as status_description,
-        ls.is_disrupted,
-        ls.last_updated
-
-    from station_line_bridge b
-    left join {{ ref('mart_current_line_status') }} ls
-        on lower(trim(b.line_name)) = lower(trim(ls.line_name))
+        lower(line_name)                         as line_key,
+        disruption_level,
+        badness,
+        is_disrupted,
+        ifNull(status_severity_description, '')  as status_description,
+        last_updated
+    from {{ ref('mart_current_line_status') }}
 
 ),
 
--- Aggregate to station grain: a station's worst disruption = its lowest severity.
-final as (
+known as (
 
     select
-        naptan_id,
-        station_name,
-        latitude,
-        longitude,
-        fare_zone,
-        borough,
-        modes,
-
-        -- Worst status across all lines at this station
-        min(status_severity)                as worst_severity,
-        case
-            when min(status_severity) <= 5  then 'Major Disruption'
-            when min(status_severity) < 10  then 'Minor Disruption'
-            else                                 'Good Service'
-        end                                 as worst_disruption_level,
-
-        -- True if any line at this station is disrupted
-        boolor_agg(coalesce(is_disrupted, false))  as any_line_disrupted,
-
-        -- All lines and their statuses for the tooltip
-        listagg(
-            line_name || ': ' || status_description, ' | '
-        ) within group (order by status_severity asc)   as line_status_summary,
-
-        max(last_updated)                   as last_updated
-
-    from station_with_status
-    group by naptan_id, station_name, latitude, longitude, fare_zone, borough, modes
+        l.naptan_id                              as naptan_id,
+        argMax(s.disruption_level, s.badness)    as worst_disruption_level,
+        max(s.is_disrupted)                      as any_line_disrupted,
+        arrayStringConcat(
+            arrayMap(x -> x.2, arraySort(x -> (-x.1, x.2),
+                groupArray((toInt32(s.badness), concat(l.line_name, ': ', s.status_description))))),
+            ' | '
+        )                                        as line_status_summary,
+        max(s.last_updated)                      as last_updated
+    from station_lines l
+    inner join statuses s on lower(l.line_name) = s.line_key
+    group by l.naptan_id
 
 )
 
-select * from final
+select
+    st.naptan_id                                                 as naptan_id,
+    st.station_name                                              as station_name,
+    st.latitude                                                  as latitude,
+    st.longitude                                                 as longitude,
+    st.fare_zone                                                 as fare_zone,
+    st.borough                                                   as borough,
+    st.modes                                                     as modes,
+    ifNull(nullIf(k.worst_disruption_level, ''), 'Unknown')      as worst_disruption_level,
+    ifNull(k.any_line_disrupted, false)                          as any_line_disrupted,
+    ifNull(k.line_status_summary, '')                            as line_status_summary,
+    if(worst_disruption_level = 'Unknown', null, k.last_updated) as last_updated
+from {{ ref('stations') }} st
+left join known k on st.naptan_id = k.naptan_id
+where st.latitude is not null and st.longitude is not null

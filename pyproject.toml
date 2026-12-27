@@ -7,3 +7,6 @@ select = ["E", "F", "W", "I"]
 # E402: module-level import not at top of file — intentional in src/main.py and
 # dags/tfl_dag.py where sys.path.insert() must precede local imports.
 ignore = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

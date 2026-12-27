@@ -1,17 +1,16 @@
 """
 dags/tfl_dag.py — TfL data pipeline, split into two DAGs:
 
-  tfl_ingest   — runs every 15 minutes: fetch TfL API → INSERT into RAW tables
-                 + incrementally merge both staging tables.
-                 mart_incoming_trains, mart_current_line_status, and
-                 mart_station_disruption are views on the staging tables so
-                 they stay fresh automatically after each ingest.
+  tfl_ingest    — every 15 minutes: TfL API → raw tables, then merge the staging
+                  tables and record line status changes in the snapshot. The view-based
+                  marts (current status, incoming trains, station disruption) read
+                  staging, so they are fresh after each run.
 
-  tfl_transform — runs hourly: incrementally rebuild the 5 historical mart
-                  tables, then run schema tests scoped to marts only.
+  tfl_transform — hourly, at :10 so it does not start together with an ingest run:
+                  check that raw data is fresh, then build and test the other marts.
 
-Cost rationale: Python INSERTs and the staging merges are near-zero credit.
-All expensive CTAS work happens once per hour, not 4× per hour.
+A new environment needs one `dbt build` first: it loads the seeds and creates the views
+that dbt_snapshot reads.
 """
 
 from __future__ import annotations
@@ -25,21 +24,9 @@ from airflow.operators.bash import BashOperator
 # src/ is bind-mounted at /opt/airflow/src inside the container.
 sys.path.insert(0, "/opt/airflow/src")
 from notifications import on_failure, on_success  # noqa: E402
+from stops import ARRIVAL_BUS_STOPS, ARRIVAL_STOPS  # noqa: E402
 
-ARRIVAL_STOP_IDS = [
-    "940GZZLUOXC",  # Oxford Circus          (Central / Victoria / Bakerloo)
-    "940GZZLUKSX",  # King's Cross            (Northern / Piccadilly / Victoria / Circle)
-    "940GZZLUVIC",  # Victoria                (Victoria / District / Circle)
-    "940GZZLUWSP",  # Waterloo                (Jubilee / Northern / Bakerloo)
-    "940GZZLULGN",  # London Bridge           (Jubilee / Northern)
-    "940GZZLUPAC",  # Paddington              (Bakerloo / District / Circle)
-    "940GZZLULVT",  # Liverpool Street        (Central / Circle / H&C)
-    "940GZZLUCGN",  # Canary Wharf            (Jubilee)
-    "940GZZLUGPK",  # Green Park              (Jubilee / Victoria / Piccadilly)
-    "490000173RA",  # Bus stop (multi-modal example)
-]
-
-_STOP_FLAGS = " ".join(f"--stop {sid}" for sid in ARRIVAL_STOP_IDS)
+_STOP_FLAGS = " ".join(f"--stop {sid}" for sid in [*ARRIVAL_STOPS, *ARRIVAL_BUS_STOPS])
 
 PROJECT_DIR = "/opt/airflow"
 DBT_PROJECT_DIR = f"{PROJECT_DIR}/tfl_staging"
@@ -56,12 +43,10 @@ _default_args = {
 
 # ---------------------------------------------------------------------------
 # DAG 1: ingest — every 15 minutes
-# Fetches TfL API → RAW tables, then incrementally merges both staging
-# tables so the three view-based marts always reflect the latest data.
 # ---------------------------------------------------------------------------
 with DAG(
     dag_id="tfl_ingest",
-    description="Fetch TfL API → RAW + refresh staging tables.",
+    description="Fetch TfL API → raw + refresh staging tables.",
     schedule="*/15 * * * *",
     start_date=datetime(2026, 1, 1),
     catchup=False,
@@ -82,12 +67,10 @@ with DAG(
         bash_command=f"cd {PROJECT_DIR} && python src/main.py arrivals {_STOP_FLAGS}",
     )
 
-    # Incremental merge of both staging tables — near-zero cost.
     dbt_refresh_staging = BashOperator(
         task_id="dbt_refresh_staging",
         bash_command=(
-            f"cd {DBT_PROJECT_DIR} && dbt run"
-            f" -s stg_tfl_arrivals stg_tfl_line_status {DBT_FLAGS}"
+            f"cd {DBT_PROJECT_DIR} && dbt run -s staging {DBT_FLAGS}"
         ),
     )
 
@@ -102,13 +85,11 @@ with DAG(
 
 # ---------------------------------------------------------------------------
 # DAG 2: transform — every hour
-# Incrementally rebuilds the 5 historical mart tables, then runs schema
-# tests scoped to marts only (avoids re-scanning staging tables).
 # ---------------------------------------------------------------------------
 with DAG(
     dag_id="tfl_transform",
-    description="Incremental dbt mart rebuild + schema tests (hourly).",
-    schedule="0 * * * *",
+    description="Freshness check, then incremental dbt mart build + tests (hourly).",
+    schedule="10 * * * *",
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
@@ -118,14 +99,18 @@ with DAG(
     on_failure_callback=on_failure,
 ) as transform_dag:
 
-    dbt_run = BashOperator(
-        task_id="dbt_run",
-        bash_command=f"cd {DBT_PROJECT_DIR} && dbt run -s marts {DBT_FLAGS}",
+    dbt_source_freshness = BashOperator(
+        task_id="dbt_source_freshness",
+        bash_command=f"cd {DBT_PROJECT_DIR} && dbt source freshness {DBT_FLAGS}",
     )
 
-    dbt_test = BashOperator(
-        task_id="dbt_test",
-        bash_command=f"cd {DBT_PROJECT_DIR} && dbt test -s marts {DBT_FLAGS}",
+    # `build` tests each model before the models that depend on it. Unit tests run in CI.
+    dbt_build = BashOperator(
+        task_id="dbt_build",
+        bash_command=(
+            f"cd {DBT_PROJECT_DIR} && dbt build -s intermediate marts"
+            f" --exclude-resource-type unit_test {DBT_FLAGS}"
+        ),
     )
 
-    dbt_run >> dbt_test
+    dbt_source_freshness >> dbt_build

@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: int_line_statuses
+    description: Status rows with their disruption level from the line_status_severity seed.
+    columns:
+      - name: disruption_level
+        description: "'Unknown' means TfL sent a code that the seed does not have"
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Good Service', 'Minor Disruption', 'Major Disruption', 'Not Operating']
+              config: {severity: warn}
+
+  - name: int_line_status_worst
+    description: The worst concurrent status of each line in each run.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [line_id, ingestion_timestamp]
+
+  - name: int_headways
+    description: Predicted gaps between consecutive trains at a platform, per snapshot.
+    columns:
+      - name: arrival_key
+        tests: [not_null, unique]
+
+unit_tests:
+  - name: headway_is_the_gap_between_trains_not_the_time_to_station
+    model: int_headways
+    given:
+      - input: ref('stg_tfl_arrivals')
+        rows:
+          # Circle and District share a platform: three trains due at 08:20, 08:24 and 08:26.
+          - {arrival_key: a, ingestion_timestamp: '2026-07-01 07:00:00.000', service_date: '2026-07-01', hour_of_day: 8, naptan_id: VIC, station_name: Victoria, line_id: circle, line_name: Circle, platform_name: P1, direction: inbound, expected_arrival: '2026-07-01 07:20:00'}
+          - {arrival_key: b, ingestion_timestamp: '2026-07-01 07:00:00.000', service_date: '2026-07-01', hour_of_day: 8, naptan_id: VIC, station_name: Victoria, line_id: district, line_name: District, platform_name: P1, direction: inbound, expected_arrival: '2026-07-01 07:24:00'}
+          - {arrival_key: c, ingestion_timestamp: '2026-07-01 07:00:00.000', service_date: '2026-07-01', hour_of_day: 8, naptan_id: VIC, station_name: Victoria, line_id: circle, line_name: Circle, platform_name: P1, direction: inbound, expected_arrival: '2026-07-01 07:26:00'}
+          # The next snapshot starts again: its first train has no gap.
+          - {arrival_key: d, ingestion_timestamp: '2026-07-01 07:15:00.000', service_date: '2026-07-01', hour_of_day: 8, naptan_id: VIC, station_name: Victoria, line_id: circle, line_name: Circle, platform_name: P1, direction: inbound, expected_arrival: '2026-07-01 07:26:00'}
+    overrides:
+      macros:
+        is_incremental: false
+    expect:
+      rows:
+        - {arrival_key: b, line_headway_secs: null, platform_headway_secs: 240}
+        - {arrival_key: c, line_headway_secs: 360, platform_headway_secs: 120}

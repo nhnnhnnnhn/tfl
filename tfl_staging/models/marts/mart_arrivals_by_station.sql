@@ -1,52 +1,39 @@
 {{
     config(
         materialized='incremental',
-        unique_key=['naptan_id', 'load_date', 'hour_of_day'],
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert',
+        unique_key=['naptan_id', 'service_date', 'hour_of_day'],
+        engine='MergeTree()',
+        order_by='(service_date, naptan_id, hour_of_day)'
     )
 }}
 
-with arrivals as (
+-- Predicted headway per station per London hour, counting every line at a platform.
+-- Grain: (naptan_id, service_date, hour_of_day)
 
-    select * from {{ ref('stg_tfl_arrivals') }}
+with headways as (
 
-    {% if is_incremental() %}
-    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
-    {% endif %}
-
-),
-
-by_station_hour as (
-
-    select
-        naptan_id,
-        station_name,
-        load_date,
-        hour(ingestion_timestamp)                         as hour_of_day,
-        dayofweek(ingestion_timestamp)                    as day_of_week,   -- 0=Sun … 6=Sat
-        dayname(ingestion_timestamp)                      as day_name,
-
-        -- Peak hours: 07-09 and 17-19 weekdays
-        case
-            when dayofweek(ingestion_timestamp) in (0, 6)   then 'Weekend'
-            when hour(ingestion_timestamp) between 7 and 9   then 'AM Peak'
-            when hour(ingestion_timestamp) between 17 and 19 then 'PM Peak'
-            else 'Off-Peak'
-        end                                               as period_type,
-
-        count(*)                                          as total_predictions,
-        count(distinct line_id)                           as lines_count,
-        listagg(distinct line_name, ', ')
-            within group (order by line_name)             as lines_serving,
-
-        round(avg(time_to_station_secs) / 60.0, 1)       as avg_wait_mins,
-        round(min(time_to_station_secs) / 60.0, 1)       as min_wait_mins,
-        round(max(time_to_station_secs) / 60.0, 1)       as max_wait_mins
-
-    from arrivals
-    group by naptan_id, station_name, load_date, hour(ingestion_timestamp), dayofweek(ingestion_timestamp), dayname(ingestion_timestamp)
+    select *
+    from {{ ref('int_headways') }}
+    {{ incremental_since('service_date', '1 day') }}
 
 )
 
-select * from by_station_hour
-order by load_date desc, hour_of_day, total_predictions desc
+select
+    naptan_id,
+    any(station_name)                                          as station_name,
+    service_date,
+    hour_of_day,
+    {{ day_of_week('service_date') }}                          as day_of_week,
+    dateName('weekday', service_date)                          as day_name,
+    {{ period_type('service_date', 'hour_of_day') }}           as period_type,
+    count(platform_headway_secs)                               as headways_count,
+    uniqExact(line_id)                                         as lines_count,
+    arrayStringConcat(arraySort(groupUniqArray(line_name)), ', ') as lines_serving,
+    round(avg(platform_headway_secs) / 60, 1)                  as avg_headway_mins,
+    round(min(platform_headway_secs) / 60, 1)                  as min_headway_mins,
+    round(max(platform_headway_secs) / 60, 1)                  as max_headway_mins,
+    round(sum(pow(platform_headway_secs, 2)) / (2 * sum(platform_headway_secs)) / 60, 1) as expected_wait_mins
+from headways
+where platform_headway_secs is not null
+group by naptan_id, service_date, hour_of_day

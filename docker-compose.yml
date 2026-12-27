@@ -5,7 +5,6 @@ x-airflow-common: &airflow-common
   build:
     context: .
     dockerfile: Dockerfile
-  entrypoint: [ "/opt/airflow/scripts/entrypoint.sh" ]
   environment:
     # Airflow core
     &airflow-common-env
@@ -14,18 +13,19 @@ x-airflow-common: &airflow-common
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
     AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-changeme_replace_in_production}
 
-    # dbt — profiles.yml is generated here at startup by entrypoint.sh
-    DBT_PROFILES_DIR: /opt/airflow/.dbt
+    # dbt — tfl_staging/profiles.yml reads the CLICKHOUSE_* variables below
+    DBT_PROFILES_DIR: /opt/airflow/tfl_staging
+    DBT_TARGET: ${DBT_TARGET:-prod}
 
-    # TfL + Snowflake credentials (sourced from .env on the host)
+    # TfL + ClickHouse credentials (sourced from .env on the host)
     TFL_APP_KEY: ${TFL_APP_KEY}
-    SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT}
-    SNOWFLAKE_USER: ${SNOWFLAKE_USER}
-    SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD}
-    SNOWFLAKE_WAREHOUSE: ${SNOWFLAKE_WAREHOUSE}
-    SNOWFLAKE_DATABASE: ${SNOWFLAKE_DATABASE}
-    SNOWFLAKE_SCHEMA: ${SNOWFLAKE_SCHEMA}
-    SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE}
+    CLICKHOUSE_HOST: ${CLICKHOUSE_HOST:-clickhouse}
+    CLICKHOUSE_PORT: ${CLICKHOUSE_PORT:-8123}
+    CLICKHOUSE_SECURE: ${CLICKHOUSE_SECURE:-false}
+    CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    CLICKHOUSE_DBT_USER: ${CLICKHOUSE_DBT_USER}
+    CLICKHOUSE_DBT_PASSWORD: ${CLICKHOUSE_DBT_PASSWORD}
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
     TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
@@ -60,6 +60,22 @@ services:
       retries: 5
       start_period: 5s
     restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Local ClickHouse for development. Not started by default, because production
+  # uses the OpenShift cluster: docker compose --profile local up -d clickhouse
+  # ---------------------------------------------------------------------------
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.12
+    profiles: [ "local" ]
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    ports:
+      - "127.0.0.1:8123:8123"
+    volumes:
+      - ./sql/clickhouse_raw.sql:/docker-entrypoint-initdb.d/clickhouse_raw.sql:ro
+      - clickhouse-data:/var/lib/clickhouse
 
   # ---------------------------------------------------------------------------
   # One-shot init — runs db upgrade + creates admin user, then exits.
@@ -100,4 +116,5 @@ services:
 
 volumes:
   postgres-data:
+  clickhouse-data:
   airflow-logs:

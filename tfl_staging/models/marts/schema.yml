@@ -3,179 +3,149 @@ version: 2
 models:
   - name: mart_line_disruptions
     description: >
-      One row per (line × ingestion run).
-      Includes all status records — both normal service and disruptions.
-      Use is_disrupted flag to filter in Power BI.
+      One row per line × run × concurrent status, normal service included. Filter on is_disrupted.
     columns:
-      - name: line_id
-        description: "TfL line identifier"
-        tests:
-          - not_null
-      - name: load_date
-        description: "Calendar date of the ingestion run"
-        tests:
-          - not_null
-      - name: status_severity
-        description: "Numeric severity code (10 = Good Service, lower = worse)"
-      - name: is_disrupted
-        description: "True when status_severity < 10"
-        tests:
-          - not_null
-      - name: ingestion_timestamp
-        description: "UTC timestamp of the API call"
-        tests:
-          - not_null
-
-  - name: mart_arrivals_by_station
-    description: >
-      Aggregated arrivals data per station per hour.
-      Grain: one row per (naptan_id, load_date, hour_of_day).
-    columns:
-      - name: naptan_id
-        description: "NaPTAN stop point ID"
-        tests:
-          - not_null
-      - name: load_date
-        description: "Calendar date of the ingestion run"
-        tests:
-          - not_null
-      - name: hour_of_day
-        description: "UTC hour (0–23) — enables rush-hour vs off-peak analysis"
-        tests:
-          - not_null
-      - name: day_of_week
-        description: "Day of week as integer (0=Sun … 6=Sat)"
-      - name: day_name
-        description: "Day of week as name (e.g. Monday)"
-      - name: period_type
-        description: "AM Peak / PM Peak / Off-Peak / Weekend"
-      - name: total_predictions
-        description: "Total arrival predictions recorded for this station in this hour"
-      - name: lines_count
-        description: "Number of distinct lines serving this station in this hour"
-      - name: lines_serving
-        description: "Comma-separated list of line names serving this station"
-      - name: avg_wait_mins
-        description: "Average time-to-station across all predictions, in minutes"
-      - name: min_wait_mins
-        description: "Shortest time-to-station recorded, in minutes"
-      - name: max_wait_mins
-        description: "Longest time-to-station recorded, in minutes"
-
-  - name: mart_current_line_status
-    description: >
-      One row per line — the single most recent status snapshot.
-      Grain: line_id (unique). Powers the current status table/map visual.
-    columns:
-      - name: line_id
+      - name: status_key
         tests: [not_null, unique]
-      - name: line_name
-        tests: [not_null]
-      - name: is_disrupted
-        description: "True when status_severity < 10"
+      - name: line_id
         tests: [not_null]
       - name: disruption_level
-        description: "Good Service / Minor Disruption / Major Disruption"
-      - name: last_updated
-        description: "UTC timestamp of the most recent API snapshot"
+        description: "Good Service / Minor Disruption / Major Disruption / Not Operating / Unknown"
         tests: [not_null]
-
-  - name: mart_incoming_trains
-    description: >
-      Most recent arrival prediction per vehicle per station, filtered to the
-      last 30 minutes. Sorted by time_to_station_secs.
-      Powers the real-time incoming trains board.
-    columns:
-      - name: naptan_id
+      - name: is_disrupted
+        description: "True for minor and major disruptions"
         tests: [not_null]
-      - name: time_to_station_mins
-        description: "Minutes until the train arrives (rounded to 1 dp)"
-      - name: expected_arrival
-        description: "Predicted arrival datetime (UTC)"
-
-  - name: mart_arrivals_by_line
-    description: >
-      Wait-time statistics aggregated per line per day per hour.
-      Grain: (line_id, load_date, hour_of_day).
-      Powers avg wait by line and heatmap delay (line dimension).
-    columns:
-      - name: line_id
-        tests: [not_null]
-      - name: load_date
-        tests: [not_null]
-      - name: hour_of_day
-        tests: [not_null]
-      - name: period_type
-        description: "AM Peak / PM Peak / Off-Peak / Weekend"
-      - name: avg_wait_mins
-        description: "Average time-to-station across all predictions for this line+hour"
-      - name: reliability_score
-        description: "Not in this model — see mart_line_reliability"
 
   - name: mart_line_reliability
     description: >
-      Daily reliability metrics per line derived from status snapshots.
-      Grain: (line_id, load_date).
-      Powers delay count by day, reliability score, and worst-performing lines.
+      Daily reliability per line, from the worst status of each run.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [line_id, service_date]
     columns:
-      - name: line_id
-        tests: [not_null]
-      - name: load_date
-        tests: [not_null]
-      - name: reliability_score
-        description: "% of snapshots showing Good Service (0–100). Higher = more reliable."
-        tests: [not_null]
+      - name: operating_snapshots
+        description: "Runs in which the line was meant to operate"
       - name: disrupted_snapshots
-        description: "Count of snapshots where any disruption was active"
+        description: "Runs with a minor or major disruption"
       - name: severe_snapshots
-        description: "Count of snapshots with severity <= 5 (major disruptions)"
-      - name: worst_severity
-        description: "Lowest severity code seen that day (lower = worse)"
-      - name: disruption_reasons
-        description: "Pipe-separated disruption reason texts for the day"
-
-  - name: mart_station_disruption
-    description: >
-      One row per station — aggregates current line disruption status up to
-      station grain for the Power BI map visual.
-      Grain: naptan_id (unique).
-      Solves the many-to-many between stations.lines (comma string) and
-      mart_current_line_status by using SPLIT_TO_TABLE then re-aggregating.
-    columns:
-      - name: naptan_id
-        tests: [not_null, unique]
+        description: "Runs with a major disruption"
+      - name: reliability_score
+        description: "% of operating runs with Good Service. NULL if the line never operated that day"
       - name: worst_disruption_level
-        description: "Good Service / Minor Disruption / Major Disruption — use for map colour"
-      - name: any_line_disrupted
-        description: "True if at least one line at this station is disrupted"
-      - name: line_status_summary
-        description: "Pipe-separated 'line: status' pairs — use as map tooltip"
-      - name: latitude
-        tests: [not_null]
-      - name: longitude
+        description: "Worst level seen that day"
         tests: [not_null]
 
   - name: mart_line_consistency
     description: >
-      Daily service consistency metrics per line.
-      Grain: (line_id, load_date).
-      Measures how evenly-spaced trains are using stddev of wait times —
-      independent of formal disruption status.
+      How evenly spaced trains are, per line per day, independent of official status.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [line_id, service_date]
+    columns:
+      - name: consistency_score
+        description: "0–100, higher = more even. 100 × (1 − cv) of gaps at the same platform and hour"
+        tests: [not_null]
+      - name: bunched_share
+        description: "Share of gaps shorter than half the average gap at that platform and hour"
+        tests: [not_null]
+      - name: bunching_level
+        description: "Normal / Moderate (from 0.15) / Severe (from 0.30). The cut-offs are a judgement call"
+      - name: peak_stddev_mins
+        description: "Spread of gaps in AM and PM peak; NULL without peak data"
+      - name: offpeak_stddev_mins
+        description: "Spread of gaps off-peak; NULL without off-peak data"
+
+  - name: mart_arrivals_by_line
+    description: >
+      Predicted headway per line per London hour.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [line_id, service_date, hour_of_day]
     columns:
       - name: line_id
         tests: [not_null]
-      - name: load_date
+      - name: service_date
+        description: "London calendar date"
         tests: [not_null]
-      - name: consistency_score
-        description: "0–100. Higher = more consistent headways. Formula: 100 × (1 − stddev/avg)."
+      - name: hour_of_day
+        description: "London hour (0–23)"
         tests: [not_null]
-      - name: bunching_ratio
-        description: "max_wait / avg_wait. > 2 = moderate bunching, > 3 = severe."
-      - name: bunching_level
-        description: "Normal / Moderate / Severe"
-      - name: daily_avg_stddev_mins
-        description: "Average of per-hour stddevs — typical spread within each hour"
-      - name: peak_stddev_mins
-        description: "Average stddev during AM/PM Peak hours only"
-      - name: offpeak_stddev_mins
-        description: "Average stddev during Off-Peak hours only"
+      - name: day_of_week
+        description: "0 = Sunday … 6 = Saturday"
+      - name: period_type
+        description: "AM Peak (07–09) / PM Peak (17–19) / Off-Peak / Weekend"
+        tests: [not_null]
+      - name: avg_headway_mins
+        description: "Mean predicted gap between consecutive trains"
+        tests: [not_null]
+      - name: expected_wait_mins
+        description: "Mean wait of a passenger who arrives at random: sum(h²) / (2·sum(h))"
+        tests: [not_null]
+
+  - name: mart_arrivals_by_station
+    description: >
+      Predicted headway per station per London hour, over all lines at a platform.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [naptan_id, service_date, hour_of_day]
+    columns:
+      - name: naptan_id
+        tests: [not_null]
+      - name: service_date
+        description: "London calendar date"
+        tests: [not_null]
+      - name: hour_of_day
+        description: "London hour (0–23)"
+        tests: [not_null]
+      - name: day_of_week
+        description: "0 = Sunday … 6 = Saturday"
+      - name: period_type
+        description: "AM Peak (07–09) / PM Peak (17–19) / Off-Peak / Weekend"
+        tests: [not_null]
+      - name: avg_headway_mins
+        description: "Mean predicted gap between consecutive trains"
+        tests: [not_null]
+      - name: expected_wait_mins
+        description: "Mean wait of a passenger who arrives at random: sum(h²) / (2·sum(h))"
+        tests: [not_null]
+
+  - name: mart_current_line_status
+    description: >
+      Most recent status per line, the worst one when there are several.
+    columns:
+      - name: line_id
+        tests: [not_null, unique]
+      - name: disruption_level
+        tests: [not_null]
+      - name: last_updated
+        description: "UTC time of the snapshot"
+        tests: [not_null]
+
+  - name: mart_incoming_trains
+    description: >
+      Trains still due, from each stop's latest snapshot of the last 30 minutes.
+    columns:
+      - name: arrival_key
+        tests: [not_null, unique]
+      - name: time_to_station_mins
+        description: "Minutes until arrival, measured from now"
+
+  - name: mart_station_disruption
+    description: >
+      Each station with the worst current status of its lines, for the map.
+    columns:
+      - name: naptan_id
+        tests: [not_null, unique]
+      - name: worst_disruption_level
+        description: "Use for map colour. 'Unknown' when no line of the station has a status"
+        tests: [not_null]
+      - name: line_status_summary
+        description: "'line: status' pairs, worst first; use as tooltip"
+      - name: latitude
+        tests: [not_null]
+      - name: longitude
+        tests: [not_null]

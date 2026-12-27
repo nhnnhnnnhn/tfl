@@ -1,104 +1,64 @@
 {{
     config(
         materialized='incremental',
-        unique_key=['line_id', 'load_date'],
-        incremental_strategy='merge'
+        incremental_strategy='delete+insert',
+        unique_key=['line_id', 'service_date'],
+        engine='MergeTree()',
+        order_by='(service_date, line_id)'
     )
 }}
 
--- mart_line_consistency.sql
--- Daily service consistency metrics per line.
--- Grain: (line_id, load_date)
--- Powers: Dashboard 2 → Service consistency (stddev, bunching, consistency score)
+-- How evenly spaced a line's trains are, independent of its official status.
+-- Grain: (line_id, service_date)
 --
--- "Consistency" measures how evenly-spaced trains are, independent of
--- whether there is a formal disruption. A line can show "Good Service" in
--- mart_line_reliability yet still have bunched trains (high stddev).
+-- Gaps are compared only with gaps at the same platform in the same hour, so a
+-- line is not marked down because its branches or its evenings run less often.
+--
+-- consistency_score  100 × (1 − cv), floored at 0; cv = stddev / mean of the gaps.
+--                    Groups are averaged with their number of gaps as weight.
+-- bunched_share      share of gaps shorter than half the group's average gap.
 
-with hourly as (
+with headways as (
 
-    select * from {{ ref('mart_arrivals_by_line') }}
-
-    {% if is_incremental() %}
-    where load_date >= (select dateadd('day', -1, max(load_date)) from {{ this }})
-    {% endif %}
+    select *
+    from {{ ref('int_headways') }}
+    {{ incremental_since('service_date', '1 day') }}
 
 ),
 
-daily as (
+platform_hours as (
 
     select
         line_id,
-        line_name,
-        load_date,
-
-        -- ----------------------------------------------------------------
-        -- Core wait-time stats across all hours of the day
-        -- ----------------------------------------------------------------
-        round(avg(avg_wait_mins),    1)     as daily_avg_wait_mins,
-        round(avg(min_wait_mins),    1)     as daily_min_wait_mins,
-        round(avg(max_wait_mins),    1)     as daily_max_wait_mins,
-
-        -- Average of per-hour stddevs — measures typical spread within
-        -- each hour rather than the spread across the whole day.
-        round(avg(stddev_wait_mins), 1)     as daily_avg_stddev_mins,
-        round(max(stddev_wait_mins), 1)     as daily_worst_stddev_mins,
-
-        -- Total predictions used to compute these stats
-        sum(total_predictions)              as daily_total_predictions,
-
-        -- ----------------------------------------------------------------
-        -- Consistency score  (0 – 100, higher = more consistent)
-        -- Formula: penalise stddev relative to avg wait.
-        --   cv = coefficient of variation = stddev / avg  (0–∞)
-        --   score = 100 × max(0, 1 – cv)
-        -- A perfectly even headway → cv=0 → score=100.
-        -- stddev = avg → cv=1 → score=0 (trains very bunched).
-        -- ----------------------------------------------------------------
-        round(
-            100.0 * greatest(
-                0,
-                1 - div0(
-                    coalesce(avg(stddev_wait_mins), 0),
-                    coalesce(avg(avg_wait_mins), 0)
-                )
-            ),
-            1
-        )                                   as consistency_score,
-
-        -- ----------------------------------------------------------------
-        -- Bunching ratio: max_wait / avg_wait
-        -- > 2.0 → at some point a gap was more than twice the average,
-        --         classic sign of train bunching.
-        -- ----------------------------------------------------------------
-        round(
-            div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)),
-            2
-        )                                   as bunching_ratio,
-
-        case
-            when div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)) >= 3 then 'Severe'
-            when div0(max(max_wait_mins), coalesce(avg(avg_wait_mins), 0)) >= 2 then 'Moderate'
-            else 'Normal'
-        end                                 as bunching_level,
-
-        -- ----------------------------------------------------------------
-        -- Peak vs off-peak consistency gap
-        -- ----------------------------------------------------------------
-        round(avg(
-            case when period_type in ('AM Peak','PM Peak')
-                 then stddev_wait_mins end
-        ), 1)                               as peak_stddev_mins,
-
-        round(avg(
-            case when period_type = 'Off-Peak'
-                 then stddev_wait_mins end
-        ), 1)                               as offpeak_stddev_mins
-
-    from hourly
-    group by line_id, line_name, load_date
+        any(line_name)                             as line_name,
+        service_date,
+        hour_of_day,
+        {{ period_type('service_date', 'hour_of_day') }} as period_type,
+        groupArray(assumeNotNull(line_headway_secs)) as gaps,
+        length(gaps)                               as gaps_count,
+        arrayAvg(gaps)                             as avg_gap,
+        sqrt(arrayAvg(g -> pow(g - avg_gap, 2), gaps)) as stddev_gap,
+        arrayCount(g -> g < avg_gap / 2, gaps)     as bunched_count
+    from headways
+    where line_headway_secs is not null
+    group by line_id, service_date, hour_of_day, naptan_id, platform_name, direction
+    having gaps_count >= 2      -- one gap says nothing about evenness
 
 )
 
-select * from daily
-order by load_date desc, consistency_score asc
+select
+    line_id,
+    any(line_name)                                             as line_name,
+    service_date,
+    sum(gaps_count)                                            as headways_count,
+    round(sum(avg_gap * gaps_count) / sum(gaps_count) / 60, 1) as avg_headway_mins,
+    round(sum(stddev_gap * gaps_count) / sum(gaps_count) / 60, 1) as stddev_headway_mins,
+    round(100 * greatest(0, 1 - sum(stddev_gap / avg_gap * gaps_count) / sum(gaps_count)), 1) as consistency_score,
+    round(sum(bunched_count) / sum(gaps_count), 3)             as bunched_share,
+    multiIf(bunched_share >= 0.3, 'Severe', bunched_share >= 0.15, 'Moderate', 'Normal') as bunching_level,
+    round(sumIf(stddev_gap * gaps_count, period_type in ('AM Peak', 'PM Peak'))
+        / nullIf(sumIf(gaps_count, period_type in ('AM Peak', 'PM Peak')), 0) / 60, 1) as peak_stddev_mins,
+    round(sumIf(stddev_gap * gaps_count, period_type = 'Off-Peak')
+        / nullIf(sumIf(gaps_count, period_type = 'Off-Peak'), 0) / 60, 1) as offpeak_stddev_mins
+from platform_hours
+group by line_id, service_date

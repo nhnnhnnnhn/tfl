@@ -1,0 +1,4 @@
+# Kept apart from requirements.txt: in the image dbt has its own virtualenv, so its
+# dependencies cannot clash with Airflow's.
+dbt-core==1.12.8
+dbt-clickhouse==1.10.4
